@@ -115,6 +115,13 @@ export const routes: Routes = [
                     ),
             },
             {
+                path: 'tvbox',
+                loadComponent: () =>
+                    import('./tvbox/tvbox-page.component').then(
+                        (c) => c.TvboxPageComponent
+                    ),
+            },
+            {
                 path: 'playlists/:id',
                 loadChildren: () =>
                     import('@iptvnator/playlist/m3u/feature-player').then((m) =>

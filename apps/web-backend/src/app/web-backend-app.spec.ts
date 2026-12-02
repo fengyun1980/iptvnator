@@ -1045,4 +1045,33 @@ https://stream.example/live.m3u8`);
             }
         );
     });
+
+    it('returns raw subscription text for a registered target', async () => {
+        const httpClient = new StubHttpClient();
+        httpClient.queueResponse(
+            '{"sites":[{"name":"Synthetic","type":1,"api":"https://cms.example.test/api.php/provide/vod"}],"lives":[]}'
+        );
+        await withServer(
+            createWebBackendApp({
+                httpClient,
+                resolveHostname: resolvePublicHost,
+            }),
+            async (baseUrl) => {
+                const targetId = await registerProviderTarget(
+                    baseUrl,
+                    'https://subscription.example.test/tvbox.json'
+                );
+                const response = await fetch(
+                    `${baseUrl}/fetch-text?targetId=${targetId}`
+                );
+                expect(response.status).toBe(200);
+                expect(response.headers.get('content-type')).toContain(
+                    'text/plain'
+                );
+                await expect(response.text()).resolves.toContain(
+                    '"type":1'
+                );
+            }
+        );
+    });
 });

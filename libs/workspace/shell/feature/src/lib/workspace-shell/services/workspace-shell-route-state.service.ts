@@ -79,6 +79,13 @@ export class WorkspaceShellRouteStateService {
             path: ['/workspace/sources'],
         });
 
+        links.push({
+            icon: 'smart_display',
+            tooltip: this.translateText('WORKSPACE.SHELL.RAIL_TVBOX'),
+            path: ['/workspace/tvbox'],
+            exact: true,
+        });
+
         if (this.runtime.isElectron) {
             links.push({
                 icon: 'search',

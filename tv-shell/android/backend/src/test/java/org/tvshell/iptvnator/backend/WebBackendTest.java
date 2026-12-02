@@ -86,6 +86,17 @@ public class WebBackendTest {
         assertEquals("BOM inside JSON text is preserved", embedded, WebBackend.payloadOf("\uFEFF" + embedded).toString());
     }
 
+    public void testFetchTextReturnsRawProviderBody() {
+        FakeFetcher fetcher = new FakeFetcher();
+        WebBackend backend = new WebBackend(fetcher, "/api");
+        String target = register(backend, "https://subscription.test/tvbox.json");
+        fetcher.answers.put("https://subscription.test/tvbox.json", "{\"sites\":[{\"type\":1}]}");
+        WebBackend.Response response = backend.handle("GET", "/fetch-text", query("targetId", target), null);
+        assertEquals("status", 200, Integer.valueOf(response.status));
+        assertTrue("plain text", response.contentType.startsWith("text/plain"));
+        assertEquals("body", "{\"sites\":[{\"type\":1}]}", response.bodyText());
+    }
+
     static String register(WebBackend backend, String url) {
         WebBackend.Response r = backend.handle("POST", "/provider-targets", null, "{\"url\":" + Json.write(url) + "}");
         assertEquals("register status", 200, Integer.valueOf(r.status));

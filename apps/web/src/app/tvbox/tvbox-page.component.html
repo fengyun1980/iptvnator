@@ -1,0 +1,279 @@
+<section class="tvbox-page">
+    <header class="tvbox-page__header">
+        <div>
+            <h1>{{ 'TVBOX.TITLE' | translate }}</h1>
+            <p>{{ 'TVBOX.SUBTITLE' | translate }}</p>
+        </div>
+        @if (subscription()) {
+            <button type="button" class="tvbox-btn tvbox-btn--ghost" (click)="openSetup()">
+                {{ 'TVBOX.CHANGE' | translate }}
+            </button>
+        }
+    </header>
+
+    @if (setupOpen() || !subscription()) {
+        <div class="tvbox-card tvbox-setup">
+            <label class="tvbox-setup__label" for="tvbox-url">
+                {{ 'TVBOX.SUBSCRIPTION_URL' | translate }}
+            </label>
+            <div class="tvbox-setup__row">
+                <input
+                    id="tvbox-url"
+                    class="tvbox-input"
+                    type="url"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    [value]="subscriptionUrl()"
+                    (input)="subscriptionUrl.set($any($event.target).value)"
+                    (keyup.enter)="loadSubscription()"
+                    [placeholder]="'TVBOX.URL_PLACEHOLDER' | translate"
+                />
+                <button
+                    type="button"
+                    class="tvbox-btn"
+                    [disabled]="loadingSubscription()"
+                    (click)="loadSubscription()"
+                >
+                    {{ (loadingSubscription() ? 'TVBOX.LOADING' : 'TVBOX.LOAD') | translate }}
+                </button>
+            </div>
+            <p class="tvbox-setup__hint">{{ 'TVBOX.URL_HINT' | translate }}</p>
+        </div>
+    }
+
+    @if (errorKey()) {
+        <p class="tvbox-error">{{ errorKey() | translate }}</p>
+    }
+
+    @if (subscription()) {
+        <div class="tvbox-toolbar">
+            <label class="tvbox-toolbar__site">
+                <span>{{ 'TVBOX.SITE' | translate }}</span>
+                <select
+                    class="tvbox-select"
+                    [value]="selectedSite()?.key || selectedSite()?.api || ''"
+                    (change)="onSiteChange($event)"
+                >
+                    @for (site of sites(); track site.key || site.api) {
+                        <option [value]="site.key || site.api">
+                            {{ site.name || site.key || site.api }}
+                        </option>
+                    }
+                </select>
+            </label>
+            <div class="tvbox-toolbar__search">
+                <input
+                    class="tvbox-input"
+                    type="search"
+                    [value]="searchQuery()"
+                    (input)="searchQuery.set($any($event.target).value)"
+                    (keyup.enter)="search()"
+                    [placeholder]="'TVBOX.SEARCH_PLACEHOLDER' | translate"
+                />
+                <button
+                    type="button"
+                    class="tvbox-btn"
+                    [disabled]="searching()"
+                    (click)="search()"
+                >
+                    {{ 'TVBOX.SEARCH' | translate }}
+                </button>
+                @if (searchHits()) {
+                    <button
+                        type="button"
+                        class="tvbox-btn tvbox-btn--ghost"
+                        (click)="clearSearch()"
+                    >
+                        {{ 'TVBOX.CLEAR' | translate }}
+                    </button>
+                }
+            </div>
+            <label class="tvbox-toolbar__scope">
+                <input
+                    type="checkbox"
+                    [checked]="searchAllSites()"
+                    (change)="searchAllSites.set($any($event.target).checked)"
+                />
+                {{ 'TVBOX.SEARCH_ALL' | translate }}
+            </label>
+        </div>
+
+        @if (liveSources().length) {
+            <div class="tvbox-section">
+                <h2>{{ 'TVBOX.LIVE_SOURCES' | translate }}</h2>
+                <div class="tvbox-live">
+                    @for (live of liveSources(); track live.url) {
+                        <div class="tvbox-live__item">
+                            <div class="tvbox-live__text">
+                                <strong>{{ live.name || 'TVBox Live' }}</strong>
+                                <span>{{ 'TVBOX.LIVE_HINT' | translate }}</span>
+                            </div>
+                            <button
+                                type="button"
+                                class="tvbox-btn"
+                                [disabled]="importedLive()[live.url]"
+                                (click)="importLive(live)"
+                            >
+                                {{
+                                    (importedLive()[live.url]
+                                        ? 'TVBOX.LIVE_IMPORTED'
+                                        : 'TVBOX.LIVE_IMPORT'
+                                    ) | translate
+                                }}
+                            </button>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (detail(); as selected) {
+            <div class="tvbox-detail">
+                <button
+                    type="button"
+                    class="tvbox-btn tvbox-btn--ghost tvbox-detail__back"
+                    (click)="backToList()"
+                >
+                    <span class="material-icons" aria-hidden="true">arrow_back</span>
+                    {{ 'TVBOX.BACK' | translate }}
+                </button>
+
+                @if (playing()) {
+                    <app-tvbox-player
+                        [src]="playing()!.url"
+                        [poster]="selected.vod_pic"
+                        [errorText]="'TVBOX.PLAYBACK_FAILED' | translate"
+                    ></app-tvbox-player>
+                }
+
+                <div class="tvbox-detail__body">
+                    @if (!playing() && selected.vod_pic) {
+                        <img
+                            class="tvbox-detail__poster"
+                            [src]="selected.vod_pic"
+                            [alt]="selected.vod_name"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                        />
+                    }
+                    <div class="tvbox-detail__info">
+                        <h2>{{ selected.vod_name }}</h2>
+                        <p class="tvbox-meta">
+                            @if (selected.vod_year) {
+                                <span>{{ selected.vod_year }}</span>
+                            }
+                            @if (selected.vod_area) {
+                                <span>{{ selected.vod_area }}</span>
+                            }
+                            @if (selected.type_name) {
+                                <span>{{ selected.type_name }}</span>
+                            }
+                            @if (selected.vod_remarks) {
+                                <span>{{ selected.vod_remarks }}</span>
+                            }
+                        </p>
+                        @if (plot()) {
+                            <p class="tvbox-detail__plot">{{ plot() }}</p>
+                        }
+                    </div>
+                </div>
+
+                @if (episodes().length) {
+                    <h3>{{ 'TVBOX.EPISODES' | translate }}</h3>
+                    <div class="tvbox-episodes">
+                        @for (episode of episodes(); track $index) {
+                            <button
+                                type="button"
+                                class="tvbox-episode"
+                                [class.is-active]="playing() === episode"
+                                (click)="playEpisode(episode)"
+                            >
+                                {{ episode.name }}
+                            </button>
+                        }
+                    </div>
+                } @else {
+                    <p class="tvbox-empty">{{ 'TVBOX.NO_EPISODES' | translate }}</p>
+                }
+            </div>
+        } @else if (searchHits(); as hits) {
+            <div class="tvbox-section">
+                <h2>{{ 'TVBOX.SEARCH_RESULTS' | translate }}</h2>
+                @if (hits.length) {
+                    <div class="tvbox-grid">
+                        @for (hit of hits; track (hit.site.key || hit.site.api) + hit.vod.vod_id) {
+                            <button
+                                type="button"
+                                class="tvbox-card-item"
+                                (click)="openDetail(hit.site, hit.vod)"
+                            >
+                                <span class="tvbox-card-item__poster">
+                                    @if (hit.vod.vod_pic) {
+                                        <img
+                                            [src]="hit.vod.vod_pic"
+                                            [alt]="hit.vod.vod_name"
+                                            loading="lazy"
+                                            referrerpolicy="no-referrer"
+                                        />
+                                    }
+                                </span>
+                                <span class="tvbox-card-item__name">{{ hit.vod.vod_name }}</span>
+                                <span class="tvbox-card-item__site">{{ hit.site.name }}</span>
+                                @if (hit.vod.vod_remarks) {
+                                    <span class="tvbox-card-item__badge">{{ hit.vod.vod_remarks }}</span>
+                                }
+                            </button>
+                        }
+                    </div>
+                } @else {
+                    <p class="tvbox-empty">{{ 'TVBOX.NO_RESULTS' | translate }}</p>
+                }
+            </div>
+        } @else {
+            <div class="tvbox-chips">
+                @for (category of categories(); track category.type_id) {
+                    <button
+                        type="button"
+                        class="tvbox-chip"
+                        [class.is-active]="activeType() === category.type_id"
+                        (click)="chooseCategory(category)"
+                    >
+                        {{ category.type_name }}
+                    </button>
+                }
+            </div>
+
+            @if (loadingList() || detailLoading()) {
+                <p class="tvbox-empty">{{ 'TVBOX.LOADING' | translate }}</p>
+            } @else if (items().length) {
+                <div class="tvbox-grid">
+                    @for (vod of items(); track vod.vod_id) {
+                        <button
+                            type="button"
+                            class="tvbox-card-item"
+                            (click)="openDetail(selectedSite()!, vod)"
+                        >
+                            <span class="tvbox-card-item__poster">
+                                @if (vod.vod_pic) {
+                                    <img
+                                        [src]="vod.vod_pic"
+                                        [alt]="vod.vod_name"
+                                        loading="lazy"
+                                        referrerpolicy="no-referrer"
+                                    />
+                                }
+                            </span>
+                            <span class="tvbox-card-item__name">{{ vod.vod_name }}</span>
+                            @if (vod.vod_remarks) {
+                                <span class="tvbox-card-item__badge">{{ vod.vod_remarks }}</span>
+                            }
+                        </button>
+                    }
+                </div>
+            } @else {
+                <p class="tvbox-empty">{{ 'TVBOX.NO_RESULTS' | translate }}</p>
+            }
+        }
+    }
+</section>
