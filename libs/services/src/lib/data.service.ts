@@ -58,6 +58,17 @@ export abstract class DataService {
     fetchPlaylistDefinition() {
         return Promise.reject(new Error('Playlist fetching is unavailable'));
     }
+    /**
+     * Fetches an arbitrary text document (TVBox subscription or CMS API).
+     * Runtimes with a CORS-free backend override this with the proxy path.
+     */
+    async fetchText(url: string): Promise<string> {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        return response.text();
+    }
     get isElectron(): boolean {
         const currentWindow = window as ElectronProcessWindow;
         return Boolean(currentWindow.process?.type);

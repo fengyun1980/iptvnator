@@ -1,0 +1,31 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.getShebangLine = getShebangLine;
+exports.parseShebang = parseShebang;
+const node_path_1 = require("node:path");
+const PACKAGE_RUNNERS = new Set(['npx', 'pnpx', 'bunx']);
+/** The shebang line of a header from `readShebangHeaders`, without `#!`. */
+function getShebangLine(header) {
+    const end = header.search(/\r?\n/);
+    return (end === -1 ? header : header.slice(0, end)).slice(2).trim();
+}
+/**
+ * Handles `/usr/bin/env node`, `/usr/bin/env -S node --flags`,
+ * `/usr/bin/env -S npx tsx` and direct paths such as `/usr/local/bin/node`.
+ */
+function parseShebang(line) {
+    let tokens = line.split(/\s+/).filter(Boolean);
+    if (tokens.length && (0, node_path_1.basename)(tokens[0]) === 'env') {
+        tokens = tokens.slice(1);
+        if (tokens[0] === '-S') {
+            tokens = tokens.slice(1);
+        }
+    }
+    if (tokens.length && PACKAGE_RUNNERS.has((0, node_path_1.basename)(tokens[0]))) {
+        tokens = tokens.slice(1);
+    }
+    if (!tokens.length) {
+        return null;
+    }
+    return { interpreter: (0, node_path_1.basename)(tokens[0]), args: tokens.slice(1) };
+}

@@ -1,0 +1,17 @@
+import { type ProjectGraphProjectNode, type TargetConfiguration, type TargetDefaults, type Tree } from 'nx/src/devkit-exports';
+/**
+ * Migration body that sets `readyWhen: { signal: true }` on the targets running
+ * one of `executors`. A target is skipped when it, or the `targetDefaults` that
+ * apply to it, already set `readyWhen`, or when its own `continuous`, else the
+ * one from `targetDefaults`, is `false`. `onAdded` gets each target it sets it
+ * on, with the `targetDefaults` that apply to it. Returning `false` from it
+ * leaves that target unchanged.
+ */
+export declare function addReadyWhenSignalToTargets(tree: Tree, executors: readonly string[], onAdded?: (target: TargetConfiguration, projectName: string, defaults: Partial<TargetConfiguration> | null) => boolean | void): Promise<{
+    skipAgentic: true;
+} | void>;
+/**
+ * The `targetDefaults` Nx applies to a target, which leaves out the entries
+ * that run another executor or a command.
+ */
+export declare function readApplicableTargetDefaults(targetName: string, executor: string | undefined, targetDefaults: TargetDefaults | undefined, projectName: string, projectNode: ProjectGraphProjectNode): Partial<TargetConfiguration> | null;

@@ -1,0 +1,145 @@
+import type { TSESLint } from '@typescript-eslint/utils';
+import { rules } from './rules';
+declare const meta: {
+    name: string;
+    version: string;
+};
+declare const configs: {
+    all: TSESLint.FlatConfig.ConfigArray;
+    allTypeChecked: TSESLint.FlatConfig.ConfigArray;
+    store: TSESLint.FlatConfig.ConfigArray;
+    effects: TSESLint.FlatConfig.ConfigArray;
+    effectsTypeChecked: TSESLint.FlatConfig.ConfigArray;
+    componentStore: TSESLint.FlatConfig.ConfigArray;
+    operators: TSESLint.FlatConfig.ConfigArray;
+    signals: TSESLint.FlatConfig.ConfigArray;
+    signalsTypeChecked: TSESLint.FlatConfig.ConfigArray;
+};
+declare const _default: {
+    meta: {
+        name: string;
+        version: string;
+    };
+    configs: {
+        all: TSESLint.FlatConfig.ConfigArray;
+        allTypeChecked: TSESLint.FlatConfig.ConfigArray;
+        store: TSESLint.FlatConfig.ConfigArray;
+        effects: TSESLint.FlatConfig.ConfigArray;
+        effectsTypeChecked: TSESLint.FlatConfig.ConfigArray;
+        componentStore: TSESLint.FlatConfig.ConfigArray;
+        operators: TSESLint.FlatConfig.ConfigArray;
+        signals: TSESLint.FlatConfig.ConfigArray;
+        signalsTypeChecked: TSESLint.FlatConfig.ConfigArray;
+    };
+    rules: {
+        'avoid-combining-component-store-selectors': TSESLint.RuleModule<"avoidCombiningComponentStoreSelectors", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'avoid-mapping-component-store-selectors': TSESLint.RuleModule<"avoidMappingComponentStoreSelectors", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'updater-explicit-return-type': TSESLint.RuleModule<"updaterExplicitReturnType", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'require-super-ondestroy': TSESLint.RuleModule<"requireSuperOnDestroy", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'avoid-cyclic-effects': TSESLint.RuleModule<"avoidCyclicEffects", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'no-dispatch-in-effects': TSESLint.RuleModule<"noDispatchInEffects" | "noDispatchInEffectsSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'no-effects-in-providers': TSESLint.RuleModule<"noEffectsInProviders", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'no-multiple-actions-in-effects': TSESLint.RuleModule<"noMultipleActionsInEffects", readonly unknown[], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-action-creator-in-of-type': TSESLint.RuleModule<"preferActionCreatorInOfType", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-effect-callback-in-block-statement': TSESLint.RuleModule<"preferEffectCallbackInBlockStatement", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'use-effects-lifecycle-interface': TSESLint.RuleModule<"useEffectsLifecycleInterface", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'avoid-combining-selectors': TSESLint.RuleModule<"avoidCombiningSelectors", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'avoid-dispatching-multiple-actions-sequentially': TSESLint.RuleModule<"avoidDispatchingMultipleActionsSequentially", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'avoid-duplicate-actions-in-reducer': TSESLint.RuleModule<"avoidDuplicateActionsInReducer" | "avoidDuplicateActionsInReducerSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'avoid-mapping-selectors': TSESLint.RuleModule<"avoidMapppingSelectors", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'good-action-hygiene': TSESLint.RuleModule<"goodActionHygiene", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'no-multiple-global-stores': TSESLint.RuleModule<"noMultipleGlobalStores" | "noMultipleGlobalStoresSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'no-reducer-in-key-names': TSESLint.RuleModule<"noReducerInKeyNames" | "noReducerInKeyNamesSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'no-store-subscription': TSESLint.RuleModule<"noStoreSubscription", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'no-typed-global-store': TSESLint.RuleModule<"noTypedStore" | "noTypedStoreSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'on-function-explicit-return-type': TSESLint.RuleModule<"onFunctionExplicitReturnType" | "onFunctionExplicitReturnTypeSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-action-creator': TSESLint.RuleModule<"preferActionCreator", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-action-creator-in-dispatch': TSESLint.RuleModule<"preferActionCreatorInDispatch", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-inline-action-props': TSESLint.RuleModule<"preferInlineActionProps" | "preferInlineActionPropsSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-one-generic-in-create-for-feature-selector': TSESLint.RuleModule<"preferOneGenericInCreateForFeatureSelector" | "preferOneGenericInCreateForFeatureSelectorSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-selector-in-select': TSESLint.RuleModule<"preferSelectorInSelect", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefix-selectors-with-select': TSESLint.RuleModule<"prefixSelectorsWithSelect" | "prefixSelectorsWithSelectSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'select-style': TSESLint.RuleModule<"operator" | "method", readonly ["operator" | "method"], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'use-consistent-global-store-name': TSESLint.RuleModule<"useConsistentGlobalStoreName" | "useConsistentGlobalStoreNameSuggest", readonly [string], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-concat-latest-from': TSESLint.RuleModule<"preferConcatLatestFrom", readonly [{
+            readonly strict: boolean;
+        }], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'signal-state-no-arrays-at-root-level': TSESLint.RuleModule<"signalStateNoArraysAtRootLevel", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'signal-store-feature-should-use-generic-type': TSESLint.RuleModule<"signalStoreFeatureShouldUseGenericType", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'prefer-protected-state': TSESLint.RuleModule<"preferProtectedState" | "preferProtectedStateSuggest", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'with-state-no-arrays-at-root-level': TSESLint.RuleModule<"withStateNoArraysAtRootLevel", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+        'enforce-type-call': TSESLint.RuleModule<"enforceTypeCall", readonly [], import("./rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+            name: string;
+        };
+    };
+};
+export default _default;
+export { configs, meta, rules };

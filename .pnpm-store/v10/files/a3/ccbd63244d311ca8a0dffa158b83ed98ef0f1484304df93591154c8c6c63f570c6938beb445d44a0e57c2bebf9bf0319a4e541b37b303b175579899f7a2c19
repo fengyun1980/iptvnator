@@ -1,0 +1,14 @@
+/**
+ * Get a list of paths to all the jest config files
+ * used by `nx:run-commands` targets running `jest`,
+ * including the targets `@nx/jest/plugin` infers.
+ *
+ * This is used to configure Jest multi-project support.
+ *
+ * To add a project without such a target:
+ * export default async () => ({
+ *   projects: [...(await getJestProjectsAsync()), '<rootDir>/path/to/jest.config.ts'];
+ * });
+ *
+ **/
+export declare function getJestProjectsAsync(): Promise<string[]>;

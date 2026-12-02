@@ -1,0 +1,45 @@
+'use strict';
+
+class Conf {
+    api;
+    channel;
+    constructor(options = {}) {
+        const { name = 'config' } = options;
+        this.channel = `__electron_conf_${name}_handler__`;
+        this.api =
+            (globalThis || window).__ELECTRON_CONF__ ||
+                (globalThis || window).electron;
+    }
+    get(key, defaultValue) {
+        return this.api.ipcRenderer.invoke(this.channel, 'get', key, defaultValue);
+    }
+    set(key, value) {
+        return this.api.ipcRenderer.invoke(this.channel, 'set', key, value);
+    }
+    /**
+     * Check if an item exists.
+     * @param key The key of the item to check.
+     */
+    has(key) {
+        return this.api.ipcRenderer.invoke(this.channel, 'has', key);
+    }
+    /**
+     * Reset items to their default values, as defined by the `defaults` or `schema` option.
+     * @param keys The keys of the items to reset.
+     */
+    reset(...keys) {
+        return this.api.ipcRenderer.invoke(this.channel, 'reset', keys);
+    }
+    delete(key) {
+        return this.api.ipcRenderer.invoke(this.channel, 'delete', key);
+    }
+    /**
+     * Delete all items. This resets known items to their default values, if
+     * defined by the `defaults` or `schema` option.
+     */
+    clear() {
+        return this.api.ipcRenderer.invoke(this.channel, 'clear');
+    }
+}
+
+exports.Conf = Conf;

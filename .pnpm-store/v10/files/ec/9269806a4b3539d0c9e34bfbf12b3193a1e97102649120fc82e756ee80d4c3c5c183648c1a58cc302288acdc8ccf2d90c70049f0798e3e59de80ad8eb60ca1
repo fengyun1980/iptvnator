@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.withoutServerInputs = withoutServerInputs;
+/**
+ * `dependsOn` with `inputs: false` on the entries that name projects: the
+ * servers a test talks to, not its readiness gate.
+ */
+function withoutServerInputs(dependsOn) {
+    return dependsOn.map((dependency) => typeof dependency !== 'string' && dependency.projects
+        ? { ...dependency, inputs: false }
+        : dependency);
+}

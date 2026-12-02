@@ -1,0 +1,385 @@
+.tvbox-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px clamp(12px, 3vw, 32px) 32px;
+    max-width: 1400px;
+    margin: 0 auto;
+    color: var(--app-text-color, #e8e8e8);
+
+    &__header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+
+        h1 {
+            margin: 0;
+            font-size: clamp(20px, 3vw, 28px);
+            color: var(--app-heading-color, inherit);
+        }
+
+        p {
+            margin: 4px 0 0;
+            color: var(--app-muted-color, #9aa0a6);
+            font-size: var(--app-text-sm, 13px);
+        }
+    }
+}
+
+.tvbox-card {
+    background: var(--app-widget-bg, rgb(255 255 255 / 4%));
+    border: 1px solid var(--app-line-strong, rgb(255 255 255 / 12%));
+    border-radius: 14px;
+    padding: 16px;
+}
+
+.tvbox-setup {
+    &__label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+        font-size: var(--app-text-sm, 13px);
+    }
+
+    &__row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    &__hint {
+        margin: 10px 0 0;
+        color: var(--app-muted-color, #9aa0a6);
+        font-size: var(--app-text-xs, 12px);
+    }
+}
+
+.tvbox-input,
+.tvbox-select {
+    min-height: 42px;
+    flex: 1 1 220px;
+    min-width: 0;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--app-line-strong, rgb(255 255 255 / 14%));
+    background: var(--app-content-bg, #151515);
+    color: inherit;
+    font: inherit;
+}
+
+.tvbox-btn {
+    min-height: 42px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--app-selection-color, #3b82f6);
+    color: var(--app-selection-text-color, #fff);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: default;
+    }
+
+    &--ghost {
+        background: transparent;
+        color: var(--app-selection-text-color, #8ab4f8);
+        border: 1px solid var(--app-line-strong, rgb(255 255 255 / 18%));
+    }
+}
+
+.tvbox-error {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgb(220 38 38 / 12%);
+    color: #f87171;
+    font-size: var(--app-text-sm, 13px);
+}
+
+.tvbox-toolbar {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+
+    &__site {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 160px;
+        font-size: var(--app-text-xs, 12px);
+        color: var(--app-muted-color, #9aa0a6);
+
+        .tvbox-select {
+            flex: none;
+            width: 100%;
+        }
+    }
+
+    &__search {
+        display: flex;
+        gap: 8px;
+        flex: 1 1 260px;
+        flex-wrap: wrap;
+    }
+
+    &__scope {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 42px;
+        font-size: var(--app-text-sm, 13px);
+        color: var(--app-muted-color, #9aa0a6);
+        cursor: pointer;
+    }
+}
+
+.tvbox-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    h2 {
+        margin: 4px 0 0;
+        font-size: var(--app-text-md, 16px);
+        color: var(--app-heading-color, inherit);
+    }
+}
+
+.tvbox-live {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    &__item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--app-line-strong, rgb(255 255 255 / 10%));
+        background: var(--app-widget-bg, rgb(255 255 255 / 4%));
+    }
+
+    &__text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+
+        span {
+            color: var(--app-muted-color, #9aa0a6);
+            font-size: var(--app-text-xs, 12px);
+        }
+    }
+}
+
+.tvbox-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+}
+
+.tvbox-chip {
+    flex: none;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--app-line-strong, rgb(255 255 255 / 14%));
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--app-text-sm, 13px);
+    cursor: pointer;
+
+    &.is-active {
+        background: var(--app-selection-surface, rgb(59 130 246 / 20%));
+        border-color: var(--app-selection-color, #3b82f6);
+        color: var(--app-selection-text-color, #fff);
+    }
+}
+
+.tvbox-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 12px;
+}
+
+.tvbox-card-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &__poster {
+        display: block;
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--app-hover-overlay, rgb(255 255 255 / 8%));
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+    }
+
+    &__name {
+        font-size: var(--app-text-sm, 13px);
+        line-height: 1.3;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    &__site {
+        color: var(--app-muted-color, #9aa0a6);
+        font-size: var(--app-text-2xs, 11px);
+    }
+
+    &__badge {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgb(0 0 0 / 65%);
+        color: #fff;
+        font-size: var(--app-text-2xs, 10px);
+    }
+}
+
+.tvbox-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    &__back {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+
+        .material-icons {
+            font-size: 18px;
+        }
+    }
+
+    &__body {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+    }
+
+    &__poster {
+        width: clamp(110px, 22vw, 180px);
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        border-radius: 12px;
+        flex: none;
+    }
+
+    &__info {
+        min-width: 0;
+
+        h2 {
+            margin: 0 0 6px;
+            font-size: clamp(18px, 3vw, 24px);
+        }
+    }
+
+    &__plot {
+        margin: 8px 0 0;
+        color: var(--app-muted-color, #b6bcc4);
+        font-size: var(--app-text-sm, 13px);
+        line-height: 1.55;
+        white-space: pre-line;
+        max-height: 12em;
+        overflow: auto;
+    }
+
+    h3 {
+        margin: 4px 0 0;
+        font-size: var(--app-text-md, 16px);
+    }
+}
+
+.tvbox-meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0;
+    color: var(--app-muted-color, #9aa0a6);
+    font-size: var(--app-text-xs, 12px);
+}
+
+.tvbox-episodes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+}
+
+.tvbox-episode {
+    min-height: 38px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--app-line-strong, rgb(255 255 255 / 14%));
+    background: var(--app-widget-bg, rgb(255 255 255 / 4%));
+    color: inherit;
+    font: inherit;
+    font-size: var(--app-text-sm, 13px);
+    cursor: pointer;
+
+    &.is-active {
+        border-color: var(--app-selection-color, #3b82f6);
+        background: var(--app-selection-surface, rgb(59 130 246 / 20%));
+    }
+}
+
+.tvbox-empty {
+    margin: 0;
+    padding: 20px 0;
+    text-align: center;
+    color: var(--app-muted-color, #9aa0a6);
+    font-size: var(--app-text-sm, 13px);
+}
+
+@media (max-width: 640px) {
+    .tvbox-page {
+        padding: 14px 12px 24px;
+    }
+
+    .tvbox-page__header {
+        flex-direction: column;
+    }
+
+    .tvbox-detail__body {
+        flex-direction: column;
+    }
+
+    .tvbox-detail__poster {
+        width: 42vw;
+    }
+
+    .tvbox-grid {
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 10px;
+    }
+}

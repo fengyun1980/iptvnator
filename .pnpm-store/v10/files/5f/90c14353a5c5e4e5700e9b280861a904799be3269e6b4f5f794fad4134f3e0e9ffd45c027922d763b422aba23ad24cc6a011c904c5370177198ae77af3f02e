@@ -1,0 +1,145 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.addTypescriptPlugin = addTypescriptPlugin;
+exports.ensureTypescriptPlugin = ensureTypescriptPlugin;
+exports.registerTypescriptPluginForTypecheck = registerTypescriptPluginForTypecheck;
+const internal_1 = require("@nx/devkit/internal");
+const devkit_1 = require("@nx/devkit");
+const plugin_1 = require("../../plugins/typescript/plugin");
+const ts_solution_setup_1 = require("./ts-solution-setup");
+async function addTypescriptPlugin(tree, updatePackageScripts) {
+    await (0, internal_1.addPlugin)(tree, await (0, devkit_1.createProjectGraphAsync)(), '@nx/js/typescript', plugin_1.createNodesV2, {
+        typecheck: TYPECHECK_OPTIONS,
+        build: [
+            {
+                targetName: 'build',
+                configName: 'tsconfig.lib.json',
+                buildDepsName: 'build-deps',
+                watchDepsName: 'watch-deps',
+            },
+            {
+                targetName: 'tsc:build',
+                configName: 'tsconfig.lib.json',
+                buildDepsName: 'tsc:build-deps',
+                watchDepsName: 'tsc:watch-deps',
+            },
+            {
+                targetName: 'tsc-build',
+                configName: 'tsconfig.lib.json',
+                buildDepsName: 'tsc-build-deps',
+                watchDepsName: 'tsc-watch-deps',
+            },
+        ],
+    }, updatePackageScripts);
+}
+const TYPECHECK_OPTIONS = [
+    { targetName: 'typecheck' },
+    { targetName: 'tsc:typecheck' },
+    { targetName: 'tsc-typecheck' },
+];
+/**
+ * Registers `@nx/js/typescript` in a workspace where no registration of it
+ * infers `typecheck` yet, adding a typecheck-only entry next to an existing
+ * unscoped one. Outside TS solution setups it only infers `typecheck`. Callers decide
+ * whether inference plugins are in use. Pass `frameworkPlugin` when that
+ * plugin still infers `typecheck` for some projects, so its target wins.
+ */
+async function ensureTypescriptPlugin(tree, updatePackageScripts, frameworkPlugin) {
+    const nxJson = (0, devkit_1.readNxJson)(tree);
+    if (nxJson?.plugins?.some(infersTypecheck)) {
+        return;
+    }
+    if (nxJson?.plugins?.some((p) => typeof p !== 'string' && p.plugin === '@nx/js/typescript' && !p.include)) {
+        // `addPlugin` skips workspaces that have an unscoped registration.
+        nxJson.plugins.push({
+            plugin: '@nx/js/typescript',
+            options: { typecheck: { targetName: 'typecheck' } },
+        });
+        (0, devkit_1.updateNxJson)(tree, nxJson);
+    }
+    else if ((0, ts_solution_setup_1.isUsingTsSolutionSetup)(tree)) {
+        await addTypescriptPlugin(tree, updatePackageScripts);
+    }
+    else {
+        await (0, internal_1.addPlugin)(tree, await (0, devkit_1.createProjectGraphAsync)(), '@nx/js/typescript', plugin_1.createNodesV2, { typecheck: TYPECHECK_OPTIONS }, updatePackageScripts);
+    }
+    if (frameworkPlugin) {
+        const updated = (0, devkit_1.readNxJson)(tree);
+        if (moveTypescriptPluginBefore(updated.plugins, frameworkPlugin)) {
+            (0, devkit_1.updateNxJson)(tree, updated);
+        }
+    }
+}
+/**
+ * Registers `@nx/js/typescript`, with only its typecheck target, in a
+ * workspace where `frameworkPlugin` no longer infers `typecheck`. Reuses the
+ * framework plugin's `typecheckTargetName` and a `tsgo` compiler, and skips
+ * workspaces where `@nx/js/typescript` already infers it or where
+ * `typecheckTargetName` is `false`. With
+ * `removeTypecheckTargetName`, the option is also dropped from the framework
+ * plugin's registrations. Returns whether nx.json changed.
+ */
+function registerTypescriptPluginForTypecheck(tree, frameworkPlugin, { removeTypecheckTargetName = false } = {}) {
+    const nxJson = (0, devkit_1.readNxJson)(tree);
+    if (!nxJson?.plugins?.length) {
+        return false;
+    }
+    const frameworkRegistrations = nxJson.plugins.filter((p) => getPluginName(p) === frameworkPlugin);
+    const typecheckOptions = frameworkRegistrations
+        .map((p) => (typeof p === 'string' ? {} : (p.options ?? {})))
+        .find((options) => options.typecheckTargetName !== false);
+    const targetName = typecheckOptions
+        ? (typecheckOptions.typecheckTargetName ?? 'typecheck')
+        : undefined;
+    let changed = false;
+    if (removeTypecheckTargetName) {
+        for (const p of frameworkRegistrations) {
+            const options = typeof p === 'string'
+                ? undefined
+                : p.options;
+            if (options && 'typecheckTargetName' in options) {
+                delete options['typecheckTargetName'];
+                changed = true;
+            }
+        }
+    }
+    if (targetName && !nxJson.plugins.some(infersTypecheck)) {
+        nxJson.plugins.push({
+            plugin: '@nx/js/typescript',
+            options: {
+                typecheck: { targetName },
+                ...(typecheckOptions.compiler === 'tsgo' ? { compiler: 'tsgo' } : {}),
+            },
+        });
+        moveTypescriptPluginBefore(nxJson.plugins, frameworkPlugin);
+        changed = true;
+    }
+    if (changed) {
+        (0, devkit_1.updateNxJson)(tree, nxJson);
+    }
+    return changed;
+}
+/**
+ * Plugins registered later override same-named targets, so `@nx/js/typescript`
+ * goes before a framework plugin that still infers `typecheck`.
+ */
+function moveTypescriptPluginBefore(plugins, frameworkPlugin) {
+    const tsIndex = plugins.findIndex(infersTypecheck);
+    const frameworkIndex = plugins.findIndex((p) => getPluginName(p) === frameworkPlugin);
+    if (tsIndex === -1 || frameworkIndex === -1 || tsIndex < frameworkIndex) {
+        return false;
+    }
+    const [tsPlugin] = plugins.splice(tsIndex, 1);
+    plugins.splice(frameworkIndex, 0, tsPlugin);
+    return true;
+}
+// Scoped build-only registrations, like `@nx/node`'s tsc apps, set `typecheck: false`.
+function infersTypecheck(plugin) {
+    return (getPluginName(plugin) === '@nx/js/typescript' &&
+        (typeof plugin === 'string' ||
+            plugin.options?.typecheck !==
+                false));
+}
+function getPluginName(plugin) {
+    return typeof plugin === 'string' ? plugin : plugin.plugin;
+}

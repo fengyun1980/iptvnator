@@ -439,7 +439,7 @@ export class SettingsFormFacade {
         // a lazy chunk that must be registered first, and a newer choice
         // must win over an older one whose data arrives later.
         void this.dateLocales.use(
-            this.savedSnapshot.language ?? Language.ENGLISH
+            this.savedSnapshot.language ?? Language.CHINESE
         );
         restoreSavedAppearance(
             this.settingsService,

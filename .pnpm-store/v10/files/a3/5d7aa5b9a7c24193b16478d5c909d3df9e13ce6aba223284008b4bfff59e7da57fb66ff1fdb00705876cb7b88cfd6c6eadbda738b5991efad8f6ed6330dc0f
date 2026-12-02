@@ -1,0 +1,7 @@
+/**
+ * The `@nx-<name>: <value>` directives in the comment block that opens a file,
+ * by name, with their trimmed values in order. A bare `@nx-<name>` has the
+ * value `''`. Reading stops at the first line
+ * that is not blank, a shebang or a comment.
+ */
+export declare function parseNxDirectives(content: string): Map<string, string[]>;

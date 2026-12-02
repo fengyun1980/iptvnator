@@ -258,7 +258,7 @@ describe('AppComponent', () => {
             PlaylistActions.loadPlaylists()
         );
         expect(translateService.setDefaultLang).toHaveBeenCalledWith(
-            Language.ENGLISH
+            Language.CHINESE
         );
         expect(component.initSettings).toHaveBeenCalledTimes(1);
     });

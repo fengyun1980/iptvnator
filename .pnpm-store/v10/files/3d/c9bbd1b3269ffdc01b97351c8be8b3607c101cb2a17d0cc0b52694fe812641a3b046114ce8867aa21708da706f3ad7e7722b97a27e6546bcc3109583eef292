@@ -1,0 +1,14 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.readRuntimeDependencies = readRuntimeDependencies;
+const internal_1 = require("@nx/devkit/internal");
+function readRuntimeDependencies(runtimeDependencies, requirePaths) {
+    const dependencies = {};
+    for (const dependency of runtimeDependencies) {
+        const { name, version } = (0, internal_1.readModulePackageJson)(dependency, requirePaths).packageJson;
+        // An alias installs `name` in the folder `dependency`, which `require` loads.
+        dependencies[dependency] =
+            name === dependency ? version : `npm:${name}@${version}`;
+    }
+    return dependencies;
+}

@@ -1,0 +1,19 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseTargetName = parseTargetName;
+const internal_1 = require("@nx/devkit/internal");
+/**
+ * Reads `@nx-target-name: <name>` from the comment block that opens the
+ * script. Only the first directive counts; problems come back as warnings.
+ */
+function parseTargetName(header) {
+    const [value, ...extra] = (0, internal_1.parseNxDirectives)(header).get('target-name') ?? [];
+    const warnings = extra.map((v) => `ignoring the extra "@nx-target-name: ${v}" directive`);
+    if (value === undefined) {
+        return { warnings };
+    }
+    if (!value) {
+        return { warnings: ['"@nx-target-name" is empty', ...warnings] };
+    }
+    return { name: value, warnings };
+}

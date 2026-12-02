@@ -1,0 +1,3 @@
+videojs.addLanguage('en', {
+  "Aspect Ratio": "Aspect Ratio"
+});

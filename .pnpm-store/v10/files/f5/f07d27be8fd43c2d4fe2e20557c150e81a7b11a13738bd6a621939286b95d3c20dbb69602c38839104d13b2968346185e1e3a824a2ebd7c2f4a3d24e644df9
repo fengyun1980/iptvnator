@@ -1,0 +1,6 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.emitReadySignal = void 0;
+// The entry generated servers import to report readiness to Nx
+var devkit_1 = require("@nx/devkit");
+Object.defineProperty(exports, "emitReadySignal", { enumerable: true, get: function () { return devkit_1.emitReadySignal; } });

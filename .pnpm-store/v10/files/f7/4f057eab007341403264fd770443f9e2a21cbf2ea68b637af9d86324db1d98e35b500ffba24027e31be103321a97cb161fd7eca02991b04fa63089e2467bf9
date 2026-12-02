@@ -1,0 +1,9 @@
+export interface TargetNameDirective {
+    name?: string;
+    warnings: string[];
+}
+/**
+ * Reads `@nx-target-name: <name>` from the comment block that opens the
+ * script. Only the first directive counts; problems come back as warnings.
+ */
+export declare function parseTargetName(header: string): TargetNameDirective;

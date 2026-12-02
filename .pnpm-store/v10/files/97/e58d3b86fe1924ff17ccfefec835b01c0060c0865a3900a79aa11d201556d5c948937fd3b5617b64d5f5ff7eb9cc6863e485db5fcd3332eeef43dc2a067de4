@@ -1,0 +1,6 @@
+import { ESLintUtils } from '@typescript-eslint/utils';
+export declare const messageId = "signalStateNoArraysAtRootLevel";
+declare const _default: ESLintUtils.RuleModule<"signalStateNoArraysAtRootLevel", readonly [], import("../../rule-creator").NgRxRuleDocs, ESLintUtils.RuleListener> & {
+    name: string;
+};
+export default _default;

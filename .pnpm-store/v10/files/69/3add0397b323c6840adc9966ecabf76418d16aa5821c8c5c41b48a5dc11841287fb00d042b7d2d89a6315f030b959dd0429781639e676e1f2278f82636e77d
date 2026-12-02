@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createNodesV2 = exports.createNodes = void 0;
+const create_script_nodes_1 = require("./create-script-nodes");
+exports.createNodes = (0, create_script_nodes_1.createScriptNodes)({
+    cacheName: 'js-tsx-scripts',
+    technology: 'tsx',
+    claims: (shebang) => shebang.interpreter === 'tsx',
+    command: (file, shebang, watch) => ['tsx', ...(watch ? ['watch'] : []), ...shebang.args, file].join(' '),
+});
+exports.createNodesV2 = exports.createNodes;

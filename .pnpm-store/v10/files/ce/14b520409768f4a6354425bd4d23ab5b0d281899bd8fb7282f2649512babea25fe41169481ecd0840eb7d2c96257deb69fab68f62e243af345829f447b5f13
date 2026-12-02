@@ -1,0 +1,6 @@
+import type { TSESLint } from '@typescript-eslint/utils';
+export declare const messageId = "preferEffectCallbackInBlockStatement";
+declare const _default: TSESLint.RuleModule<"preferEffectCallbackInBlockStatement", readonly [], import("../../rule-creator").NgRxRuleDocs, TSESLint.RuleListener> & {
+    name: string;
+};
+export default _default;

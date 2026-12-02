@@ -1,0 +1,170 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createScriptNodes = createScriptNodes;
+exports.quoteShellArg = quoteShellArg;
+const devkit_1 = require("@nx/devkit");
+const internal_1 = require("@nx/devkit/internal");
+const node_path_1 = require("node:path");
+const shebang_1 = require("./shebang");
+const target_name_1 = require("./target-name");
+/** Specs, tests, stories and typings are never scripts. */
+const SCRIPT_GLOB = '**/!(*.spec|*.test|*.stories|*.d).{js,cjs,mjs,ts,cts,mts}';
+const PROJECT_MARKERS = ['package.json', 'project.json'];
+function createScriptNodes(definition) {
+    return [
+        (0, internal_1.combineGlobPatterns)([
+            SCRIPT_GLOB,
+            ...PROJECT_MARKERS.map((marker) => `**/${marker}`),
+        ]),
+        async (files, options, context) => {
+            const scriptsByRoot = groupScriptsByProjectRoot(files, context.workspaceRoot, !!definition.extraTargets);
+            const projectRoots = [...scriptsByRoot.keys()];
+            if (!projectRoots.length) {
+                return [];
+            }
+            const cache = new internal_1.PluginCache((0, node_path_1.join)(internal_1.workspaceDataDirectory, `${definition.cacheName}-${(0, internal_1.hashObject)(options ?? {})}.hash`));
+            try {
+                const hashes = await (0, internal_1.calculateHashesForCreateNodes)(projectRoots, options ?? {}, context);
+                const results = [];
+                for (const [i, projectRoot] of projectRoots.entries()) {
+                    const { marker, scripts } = scriptsByRoot.get(projectRoot);
+                    // include/exclude can change which scripts a project gets without
+                    // changing its contents.
+                    const key = (0, internal_1.hashObject)([hashes[i], [...scripts].sort()]);
+                    if (!cache.has(key)) {
+                        cache.set(key, {
+                            ...(await definition.extraTargets?.(projectRoot, context.workspaceRoot, options)),
+                            ...createTargets(definition, context.workspaceRoot, projectRoot, scripts, options?.watch !== false),
+                        });
+                    }
+                    const targets = cache.get(key);
+                    if (Object.keys(targets).length) {
+                        results.push([
+                            scripts[0] ?? marker,
+                            { projects: { [projectRoot]: { root: projectRoot, targets } } },
+                        ]);
+                    }
+                }
+                return results;
+            }
+            finally {
+                cache.writeToDisk();
+            }
+        },
+    ];
+}
+/**
+ * Assigns each script to its nearest enclosing project root among the
+ * markers the plugin was handed, so `include`/`exclude` scope projects as well
+ * as scripts. Roots without scripts are kept only when `includeAllRoots` is set.
+ */
+function groupScriptsByProjectRoot(files, workspaceRoot, includeAllRoots) {
+    const handed = new Map();
+    const scripts = [];
+    for (const file of files) {
+        const name = (0, node_path_1.basename)(file);
+        if (!PROJECT_MARKERS.includes(name)) {
+            scripts.push(file);
+            continue;
+        }
+        const dir = (0, node_path_1.dirname)(file);
+        const entry = handed.get(dir) ?? {};
+        entry[name === 'project.json' ? 'projectJson' : 'packageJson'] = file;
+        handed.set(dir, entry);
+    }
+    // A package.json is a project root only where core's default package-json
+    // plugin makes one: in the package manager workspaces, or beside a
+    // project.json. The opt-in `nx/plugins/package-json` is not consulted.
+    const inWorkspaces = isInPackageManagerWorkspaces(workspaceRoot);
+    const markers = new Map();
+    for (const [dir, { packageJson, projectJson }] of handed) {
+        if (projectJson) {
+            markers.set(dir, projectJson);
+        }
+        else if (inWorkspaces(packageJson)) {
+            markers.set(dir, packageJson);
+        }
+    }
+    const byRoot = new Map();
+    if (includeAllRoots) {
+        for (const [root, marker] of markers) {
+            byRoot.set(root, { marker, scripts: [] });
+        }
+    }
+    for (const script of scripts) {
+        let dir = (0, node_path_1.dirname)(script);
+        while (!markers.has(dir) && dir !== '.') {
+            dir = (0, node_path_1.dirname)(dir);
+        }
+        if (!markers.has(dir)) {
+            continue;
+        }
+        if (!byRoot.has(dir)) {
+            byRoot.set(dir, { marker: markers.get(dir), scripts: [] });
+        }
+        byRoot.get(dir).scripts.push(script);
+    }
+    return byRoot;
+}
+function isInPackageManagerWorkspaces(workspaceRoot) {
+    return (0, internal_1.buildPackageJsonWorkspacesMatcher)((0, internal_1.buildPackageJsonPatterns)(workspaceRoot, (file) => (0, devkit_1.readJsonFile)((0, node_path_1.join)(workspaceRoot, file))));
+}
+function createTargets(definition, workspaceRoot, projectRoot, scripts, watch) {
+    const claimed = [];
+    for (const { file, header } of (0, internal_1.readShebangHeaders)(workspaceRoot, scripts)) {
+        const shebang = (0, shebang_1.parseShebang)((0, shebang_1.getShebangLine)(header));
+        if (!shebang || !definition.claims(shebang)) {
+            continue;
+        }
+        const { name, warnings } = (0, target_name_1.parseTargetName)(header);
+        for (const warning of warnings) {
+            (0, internal_1.emitPluginWorkerLog)('warn', `${file}: ${warning}.`);
+        }
+        claimed.push({
+            path: file,
+            relativePath: node_path_1.posix.relative(projectRoot, file),
+            shebang,
+            targetName: name,
+        });
+    }
+    const baseNameCounts = new Map();
+    for (const { relativePath } of claimed) {
+        const name = withoutExtension((0, node_path_1.basename)(relativePath));
+        baseNameCounts.set(name, (baseNameCounts.get(name) ?? 0) + 1);
+    }
+    const targets = {};
+    for (const script of claimed) {
+        const baseName = withoutExtension((0, node_path_1.basename)(script.relativePath));
+        const name = script.targetName ??
+            (baseNameCounts.get(baseName) > 1
+                ? withoutExtension(script.relativePath)
+                : baseName);
+        targets[name] = createTarget(definition, projectRoot, script, watch);
+    }
+    return targets;
+}
+function createTarget(definition, projectRoot, { path, relativePath, shebang }, watch) {
+    return {
+        command: definition.command(quoteShellArg(node_path_1.posix.relative(projectRoot, path)), shebang, watch),
+        options: { cwd: projectRoot },
+        cache: false,
+        ...(watch && { continuous: true }),
+        metadata: {
+            technologies: [definition.technology],
+            description: `Runs ${relativePath}`,
+        },
+    };
+}
+/**
+ * Quotes a path for a shell command when the shell would split or expand it.
+ * Double quotes keep spaces intact in sh and cmd.exe; cmd.exe still expands `%VAR%`.
+ */
+function quoteShellArg(arg) {
+    if (/^[\w@%+=:,./-]+$/.test(arg)) {
+        return arg;
+    }
+    return '"' + arg.replace(/(["\\$`])/g, '\\$1') + '"';
+}
+function withoutExtension(path) {
+    return path.slice(0, path.length - (0, node_path_1.extname)(path).length);
+}

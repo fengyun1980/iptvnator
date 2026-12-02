@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS = {
     m3uVodDetails: true,
     streamFormat: StreamFormat.AutoStreamFormat,
     openStreamOnDoubleClick: false,
-    language: Language.ENGLISH,
+    language: Language.CHINESE,
     showCaptions: false,
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,

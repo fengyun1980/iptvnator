@@ -1,0 +1,86 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createTypecheckTarget = createTypecheckTarget;
+exports.selectTypecheckTsConfig = selectTypecheckTsConfig;
+exports.isShellSafeTsConfigName = isShellSafeTsConfigName;
+exports.getTsConfigArg = getTsConfigArg;
+const DEFAULT_TSCONFIG = 'tsconfig.json';
+/**
+ * Builds a `typecheck` target. Plugins that infer a `tsc` one share this
+ * shape so it stays compatible with the one `@nx/js/typescript` infers.
+ */
+function createTypecheckTarget(options) {
+    const compiler = options.compiler ?? 'tsc';
+    const tsConfigArg = getTsConfigArg(options.tsConfig);
+    const target = {
+        command: options.mode === 'build'
+            ? `${compiler} --build${tsConfigArg} --emitDeclarationOnly${options.verboseOutput ? ' --verbose' : ''}`
+            : `${compiler}${tsConfigArg ? ` -p${tsConfigArg}` : ''} --noEmit`,
+        options: { cwd: options.projectRoot },
+        cache: true,
+        inputs: options.inputs ??
+            getDefaultTypecheckInputs(options.namedInputs ?? {}, compiler),
+        metadata: {
+            technologies: options.technologies ?? ['typescript'],
+            description: 'Runs type-checking for the project.',
+            help: options.mode === 'build'
+                ? {
+                    command: `${options.pmc.exec} ${compiler} --build --help`,
+                    example: { args: ['--force'] },
+                }
+                : {
+                    command: `${options.pmc.exec} ${compiler}${tsConfigArg ? ` -p${tsConfigArg}` : ''} --help`,
+                    example: { options: { noEmit: true } },
+                },
+        },
+    };
+    if (options.outputs) {
+        target.outputs = options.outputs;
+    }
+    if (options.mode === 'build') {
+        target.dependsOn = [`^${options.targetName ?? 'typecheck'}`];
+        if (options.buildTargetName) {
+            target.dependsOn.unshift(options.buildTargetName);
+        }
+        target.syncGenerators = ['@nx/js:typescript-sync'];
+    }
+    return target;
+}
+/**
+ * The tsconfig a `noEmit` typecheck target should check, from the files next
+ * to the project's config: the app, then the lib, then the root tsconfig.
+ */
+function selectTypecheckTsConfig(tsConfigFiles) {
+    return (['tsconfig.app.json', 'tsconfig.lib.json', DEFAULT_TSCONFIG].find((file) => tsConfigFiles.includes(file)) ?? tsConfigFiles.find(isShellSafeTsConfigName));
+}
+/**
+ * Whether a tsconfig file name can go unquoted into a shell command.
+ */
+function isShellSafeTsConfigName(name) {
+    return /^tsconfig[\w.-]*\.json$/.test(name);
+}
+/**
+ * ` <tsconfig>` for a tsc command, or an empty string for `tsconfig.json`,
+ * which tsc reads by default.
+ */
+function getTsConfigArg(tsConfig) {
+    return !tsConfig || tsConfig === DEFAULT_TSCONFIG ? '' : ` ${tsConfig}`;
+}
+function getDefaultTypecheckInputs(namedInputs, compiler) {
+    return [
+        ...('production' in namedInputs
+            ? ['production', '^production']
+            : ['default', '^default']),
+        { externalDependencies: getCompilerPackages(compiler) },
+    ];
+}
+function getCompilerPackages(compiler) {
+    switch (compiler) {
+        case 'tsgo':
+            return ['@typescript/native-preview'];
+        case 'vue-tsc':
+            return ['vue-tsc', 'typescript'];
+        default:
+            return ['typescript'];
+    }
+}

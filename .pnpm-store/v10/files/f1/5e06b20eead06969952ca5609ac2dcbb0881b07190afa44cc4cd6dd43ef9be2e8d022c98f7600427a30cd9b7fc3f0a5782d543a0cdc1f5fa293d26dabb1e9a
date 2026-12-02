@@ -1,0 +1,5 @@
+/**
+ * Whether the comment block that opens `content` has a bare
+ * `@nx-ignore-server-inputs` directive. False when one there has a value.
+ */
+export declare function hasIgnoreServerInputsDirective(content: string): boolean;

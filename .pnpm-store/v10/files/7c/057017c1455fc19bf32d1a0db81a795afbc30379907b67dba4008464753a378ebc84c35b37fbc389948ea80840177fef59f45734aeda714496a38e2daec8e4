@@ -1,0 +1,9 @@
+import { type Tree } from 'nx/src/devkit-exports';
+/** The prompt completes conversions the generator cannot safely automate. */
+export declare function migrateRemovedExecutors(tree: Tree, executors: string[], convert: (tree: Tree, options: {
+    skipFormat: boolean;
+}) => Promise<unknown>): Promise<{
+    nextSteps?: string[];
+    agentContext?: string[];
+    skipAgentic?: boolean;
+}>;

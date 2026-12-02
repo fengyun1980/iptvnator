@@ -1,0 +1,3 @@
+import { type ScriptPluginOptions } from './create-script-nodes';
+export declare const createNodes: import("@nx/devkit").CreateNodes<ScriptPluginOptions>;
+export declare const createNodesV2: import("@nx/devkit").CreateNodes<ScriptPluginOptions>;

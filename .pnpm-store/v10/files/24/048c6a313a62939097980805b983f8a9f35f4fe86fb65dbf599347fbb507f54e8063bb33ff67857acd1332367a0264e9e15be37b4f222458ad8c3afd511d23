@@ -1,0 +1,11 @@
+import type { TargetConfiguration } from 'nx/src/devkit-exports';
+/** The distinct projects the `@nx-depends-on` values name. */
+export declare function dependsOnProjects(values: string[]): string[];
+/**
+ * `target` narrowed to the projects a test file names: its dependency inputs
+ * (`^…`, `dependencies: true`) become two inputs selecting `projects` and their
+ * dependencies, by the first named input among them (else `default`) and kept
+ * under ultracache (`always: true`). Its `dependsOn` entries naming projects,
+ * the servers the test talks to, get `inputs: false`.
+ */
+export declare function scopeTestTargetToProjects(target: TargetConfiguration, projects: string[]): TargetConfiguration;

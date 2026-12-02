@@ -1,0 +1,1057 @@
+'use strict';
+
+var node_url = require('node:url');
+var electron = require('electron');
+var path = require('node:path');
+var fs = require('node:fs');
+var Ajv = require('ajv');
+var util = require('node:util');
+var process$1 = require('node:process');
+var os = require('node:os');
+
+/* MAIN */
+//FIXME: The return type of these functions is wrong, it doesn't account for returning "undefined", but a correct type cannot be written because generics cannot be extended properly, it seems
+const attemptifyAsync = (fn, onError) => {
+    return function attemptified(...args) {
+        return fn.apply(undefined, args).catch(onError);
+    };
+};
+const attemptifySync = (fn, onError) => {
+    return function attemptified(...args) {
+        try {
+            return fn.apply(undefined, args);
+        }
+        catch (error) {
+            return onError(error);
+        }
+    };
+};
+
+/* IMPORT */
+/* MAIN */
+const IS_USER_ROOT = process$1.getuid ? !process$1.getuid() : false;
+const LIMIT_FILES_DESCRIPTORS = 10000; //TODO: Fetch the real limit from the filesystem, somehow
+const NOOP = () => undefined;
+
+/* IMPORT */
+/* MAIN */
+const Handlers = {
+    /* API */
+    isChangeErrorOk: (error) => {
+        if (!Handlers.isNodeError(error))
+            return false;
+        const { code } = error;
+        if (code === 'ENOSYS')
+            return true;
+        if (!IS_USER_ROOT && (code === 'EINVAL' || code === 'EPERM'))
+            return true;
+        return false;
+    },
+    isNodeError: (error) => {
+        return (error instanceof Error);
+    },
+    isRetriableError: (error) => {
+        if (!Handlers.isNodeError(error))
+            return false;
+        const { code } = error;
+        if (code === 'EMFILE' || code === 'ENFILE' || code === 'EAGAIN' || code === 'EBUSY' || code === 'EACCESS' || code === 'EACCES' || code === 'EACCS' || code === 'EPERM')
+            return true;
+        return false;
+    },
+    onChangeError: (error) => {
+        if (!Handlers.isNodeError(error))
+            throw error;
+        if (Handlers.isChangeErrorOk(error))
+            return;
+        throw error;
+    }
+};
+
+/* IMPORT */
+/* MAIN */
+class RetryfyQueue {
+    constructor() {
+        /* VARIABLES */
+        this.interval = 25;
+        this.intervalId = undefined;
+        this.limit = LIMIT_FILES_DESCRIPTORS;
+        this.queueActive = new Set();
+        this.queueWaiting = new Set();
+        /* LIFECYCLE API */
+        this.init = () => {
+            if (this.intervalId)
+                return;
+            this.intervalId = setInterval(this.tick, this.interval);
+        };
+        this.reset = () => {
+            if (!this.intervalId)
+                return;
+            clearInterval(this.intervalId);
+            delete this.intervalId;
+        };
+        /* API */
+        this.add = (fn) => {
+            this.queueWaiting.add(fn);
+            if (this.queueActive.size < (this.limit / 2)) { // Active queue not under preassure, executing immediately
+                this.tick();
+            }
+            else {
+                this.init();
+            }
+        };
+        this.remove = (fn) => {
+            this.queueWaiting.delete(fn);
+            this.queueActive.delete(fn);
+        };
+        this.schedule = () => {
+            return new Promise(resolve => {
+                const cleanup = () => this.remove(resolver);
+                const resolver = () => resolve(cleanup);
+                this.add(resolver);
+            });
+        };
+        this.tick = () => {
+            if (this.queueActive.size >= this.limit)
+                return;
+            if (!this.queueWaiting.size)
+                return this.reset();
+            for (const fn of this.queueWaiting) {
+                if (this.queueActive.size >= this.limit)
+                    break;
+                this.queueWaiting.delete(fn);
+                this.queueActive.add(fn);
+                fn();
+            }
+        };
+    }
+}
+/* EXPORT */
+var RetryfyQueue$1 = new RetryfyQueue();
+
+/* IMPORT */
+/* MAIN */
+//FIXME: There are a boatload of anys here, but apparently generics cannot be extended properly, so...
+const retryifyAsync = (fn, isRetriableError) => {
+    return function retrified(timestamp) {
+        return function attempt(...args) {
+            return RetryfyQueue$1.schedule().then(cleanup => {
+                const onResolve = (result) => {
+                    cleanup();
+                    return result;
+                };
+                const onReject = (error) => {
+                    cleanup();
+                    if (Date.now() >= timestamp)
+                        throw error;
+                    if (isRetriableError(error)) {
+                        const delay = Math.round(100 * Math.random());
+                        const delayPromise = new Promise(resolve => setTimeout(resolve, delay));
+                        return delayPromise.then(() => attempt.apply(undefined, args));
+                    }
+                    throw error;
+                };
+                return fn.apply(undefined, args).then(onResolve, onReject);
+            });
+        };
+    };
+};
+const retryifySync = (fn, isRetriableError) => {
+    return function retrified(timestamp) {
+        return function attempt(...args) {
+            try {
+                return fn.apply(undefined, args);
+            }
+            catch (error) {
+                if (Date.now() > timestamp)
+                    throw error;
+                if (isRetriableError(error))
+                    return attempt.apply(undefined, args);
+                throw error;
+            }
+        };
+    };
+};
+
+/* IMPORT */
+/* MAIN */
+const FS = {
+    attempt: {
+        /* ASYNC */
+        chmod: attemptifyAsync(util.promisify(fs.chmod), Handlers.onChangeError),
+        chown: attemptifyAsync(util.promisify(fs.chown), Handlers.onChangeError),
+        close: attemptifyAsync(util.promisify(fs.close), NOOP),
+        fsync: attemptifyAsync(util.promisify(fs.fsync), NOOP),
+        mkdir: attemptifyAsync(util.promisify(fs.mkdir), NOOP),
+        realpath: attemptifyAsync(util.promisify(fs.realpath), NOOP),
+        stat: attemptifyAsync(util.promisify(fs.stat), NOOP),
+        unlink: attemptifyAsync(util.promisify(fs.unlink), NOOP),
+        /* SYNC */
+        chmodSync: attemptifySync(fs.chmodSync, Handlers.onChangeError),
+        chownSync: attemptifySync(fs.chownSync, Handlers.onChangeError),
+        closeSync: attemptifySync(fs.closeSync, NOOP),
+        existsSync: attemptifySync(fs.existsSync, NOOP),
+        fsyncSync: attemptifySync(fs.fsync, NOOP),
+        mkdirSync: attemptifySync(fs.mkdirSync, NOOP),
+        realpathSync: attemptifySync(fs.realpathSync, NOOP),
+        statSync: attemptifySync(fs.statSync, NOOP),
+        unlinkSync: attemptifySync(fs.unlinkSync, NOOP)
+    },
+    retry: {
+        /* ASYNC */
+        close: retryifyAsync(util.promisify(fs.close), Handlers.isRetriableError),
+        fsync: retryifyAsync(util.promisify(fs.fsync), Handlers.isRetriableError),
+        open: retryifyAsync(util.promisify(fs.open), Handlers.isRetriableError),
+        readFile: retryifyAsync(util.promisify(fs.readFile), Handlers.isRetriableError),
+        rename: retryifyAsync(util.promisify(fs.rename), Handlers.isRetriableError),
+        stat: retryifyAsync(util.promisify(fs.stat), Handlers.isRetriableError),
+        write: retryifyAsync(util.promisify(fs.write), Handlers.isRetriableError),
+        writeFile: retryifyAsync(util.promisify(fs.writeFile), Handlers.isRetriableError),
+        /* SYNC */
+        closeSync: retryifySync(fs.closeSync, Handlers.isRetriableError),
+        fsyncSync: retryifySync(fs.fsyncSync, Handlers.isRetriableError),
+        openSync: retryifySync(fs.openSync, Handlers.isRetriableError),
+        readFileSync: retryifySync(fs.readFileSync, Handlers.isRetriableError),
+        renameSync: retryifySync(fs.renameSync, Handlers.isRetriableError),
+        statSync: retryifySync(fs.statSync, Handlers.isRetriableError),
+        writeSync: retryifySync(fs.writeSync, Handlers.isRetriableError),
+        writeFileSync: retryifySync(fs.writeFileSync, Handlers.isRetriableError)
+    }
+};
+
+/* IMPORT */
+/* MAIN */
+const DEFAULT_ENCODING = 'utf8';
+const DEFAULT_FILE_MODE = 0o666;
+const DEFAULT_FOLDER_MODE = 0o777;
+const DEFAULT_WRITE_OPTIONS = {};
+const DEFAULT_USER_UID = os.userInfo().uid;
+const DEFAULT_USER_GID = os.userInfo().gid;
+const DEFAULT_TIMEOUT_SYNC = 1000;
+const IS_POSIX = !!process$1.getuid;
+process$1.getuid ? !process$1.getuid() : false;
+const LIMIT_BASENAME_LENGTH = 128; //TODO: Fetch the real limit from the filesystem //TODO: Fetch the whole-path length limit too
+
+/* IMPORT */
+/* MAIN */
+const isException = (value) => {
+    return (value instanceof Error) && ('code' in value);
+};
+const isString = (value) => {
+    return (typeof value === 'string');
+};
+const isUndefined = (value) => {
+    return (value === undefined);
+};
+
+/* IMPORT */
+/* MAIN */
+const IS_LINUX = (process$1.platform === 'linux');
+const IS_WINDOWS = (process$1.platform === 'win32');
+
+/* IMPORT */
+/* MAIN */
+//URL: https://github.com/tapjs/signal-exit/blob/03dd77a96caa309c6a02c59274d58c812a2dce45/signals.js
+const Signals = ['SIGABRT', 'SIGALRM', 'SIGHUP', 'SIGINT', 'SIGTERM'];
+if (!IS_WINDOWS) {
+    Signals.push('SIGVTALRM', 'SIGXCPU', 'SIGXFSZ', 'SIGUSR2', 'SIGTRAP', 'SIGSYS', 'SIGQUIT', 'SIGIOT');
+}
+if (IS_LINUX) {
+    Signals.push('SIGIO', 'SIGPOLL', 'SIGPWR', 'SIGSTKFLT', 'SIGUNUSED');
+}
+
+/* IMPORT */
+/* MAIN */
+class Interceptor {
+    /* CONSTRUCTOR */
+    constructor() {
+        /* VARIABLES */
+        this.callbacks = new Set();
+        this.exited = false;
+        /* API */
+        this.exit = (signal) => {
+            if (this.exited)
+                return;
+            this.exited = true;
+            for (const callback of this.callbacks) {
+                callback();
+            }
+            if (signal) {
+                if (IS_WINDOWS && (signal !== 'SIGINT' && signal !== 'SIGTERM' && signal !== 'SIGKILL')) { // Windows doesn't support POSIX signals, but Node emulates these 3 signals for us
+                    process$1.kill(process$1.pid, 'SIGTERM');
+                }
+                else {
+                    process$1.kill(process$1.pid, signal);
+                }
+            }
+        };
+        this.hook = () => {
+            process$1.once('exit', () => this.exit());
+            for (const signal of Signals) {
+                process$1.once(signal, () => this.exit(signal));
+            }
+        };
+        this.register = (callback) => {
+            this.callbacks.add(callback);
+            return () => {
+                this.callbacks.delete(callback);
+            };
+        };
+        this.hook();
+    }
+}
+/* EXPORT */
+var Interceptor$1 = new Interceptor();
+
+/* IMPORT */
+/* MAIN */
+const whenExit = Interceptor$1.register;
+
+/* IMPORT */
+/* MAIN */
+//TODO: Maybe publish this as a standalone package
+const Temp = {
+    /* VARIABLES */
+    store: {},
+    /* API */
+    create: (filePath) => {
+        const randomness = `000000${Math.floor(Math.random() * 16777215).toString(16)}`.slice(-6); // 6 random-enough hex characters
+        const timestamp = Date.now().toString().slice(-10); // 10 precise timestamp digits
+        const prefix = 'tmp-';
+        const suffix = `.${prefix}${timestamp}${randomness}`;
+        const tempPath = `${filePath}${suffix}`;
+        return tempPath;
+    },
+    get: (filePath, creator, purge = true) => {
+        const tempPath = Temp.truncate(creator(filePath));
+        if (tempPath in Temp.store)
+            return Temp.get(filePath, creator, purge); // Collision found, try again
+        Temp.store[tempPath] = purge;
+        const disposer = () => delete Temp.store[tempPath];
+        return [tempPath, disposer];
+    },
+    purge: (filePath) => {
+        if (!Temp.store[filePath])
+            return;
+        delete Temp.store[filePath];
+        FS.attempt.unlink(filePath);
+    },
+    purgeSync: (filePath) => {
+        if (!Temp.store[filePath])
+            return;
+        delete Temp.store[filePath];
+        FS.attempt.unlinkSync(filePath);
+    },
+    purgeSyncAll: () => {
+        for (const filePath in Temp.store) {
+            Temp.purgeSync(filePath);
+        }
+    },
+    truncate: (filePath) => {
+        const basename = path.basename(filePath);
+        if (basename.length <= LIMIT_BASENAME_LENGTH)
+            return filePath; //FIXME: Rough and quick attempt at detecting ok lengths
+        const truncable = /^(\.?)(.*?)((?:\.[^.]+)?(?:\.tmp-\d{10}[a-f0-9]{6})?)$/.exec(basename);
+        if (!truncable)
+            return filePath; //FIXME: No truncable part detected, can't really do much without also changing the parent path, which is unsafe, hoping for the best here
+        const truncationLength = basename.length - LIMIT_BASENAME_LENGTH;
+        return `${filePath.slice(0, -basename.length)}${truncable[1]}${truncable[2].slice(0, -truncationLength)}${truncable[3]}`; //FIXME: The truncable part might be shorter than needed here
+    }
+};
+/* INIT */
+whenExit(Temp.purgeSyncAll); // Ensuring purgeable temp files are purged on exit
+
+/* IMPORT */
+function writeFileSync(filePath, data, options = DEFAULT_WRITE_OPTIONS) {
+    if (isString(options))
+        return writeFileSync(filePath, data, { encoding: options });
+    const timeout = Date.now() + ((options.timeout ?? DEFAULT_TIMEOUT_SYNC) || -1);
+    let tempDisposer = null;
+    let tempPath = null;
+    let fd = null;
+    try {
+        const filePathReal = FS.attempt.realpathSync(filePath);
+        const filePathExists = !!filePathReal;
+        filePath = filePathReal || filePath;
+        [tempPath, tempDisposer] = Temp.get(filePath, options.tmpCreate || Temp.create, !(options.tmpPurge === false));
+        const useStatChown = IS_POSIX && isUndefined(options.chown);
+        const useStatMode = isUndefined(options.mode);
+        if (filePathExists && (useStatChown || useStatMode)) {
+            const stats = FS.attempt.statSync(filePath);
+            if (stats) {
+                options = { ...options };
+                if (useStatChown) {
+                    options.chown = { uid: stats.uid, gid: stats.gid };
+                }
+                if (useStatMode) {
+                    options.mode = stats.mode;
+                }
+            }
+        }
+        if (!filePathExists) {
+            const parentPath = path.dirname(filePath);
+            FS.attempt.mkdirSync(parentPath, {
+                mode: DEFAULT_FOLDER_MODE,
+                recursive: true
+            });
+        }
+        fd = FS.retry.openSync(timeout)(tempPath, 'w', options.mode || DEFAULT_FILE_MODE);
+        if (options.tmpCreated) {
+            options.tmpCreated(tempPath);
+        }
+        if (isString(data)) {
+            FS.retry.writeSync(timeout)(fd, data, 0, options.encoding || DEFAULT_ENCODING);
+        }
+        else if (!isUndefined(data)) {
+            FS.retry.writeSync(timeout)(fd, data, 0, data.length, 0);
+        }
+        if (options.fsync !== false) {
+            if (options.fsyncWait !== false) {
+                FS.retry.fsyncSync(timeout)(fd);
+            }
+            else {
+                FS.attempt.fsync(fd);
+            }
+        }
+        FS.retry.closeSync(timeout)(fd);
+        fd = null;
+        if (options.chown && (options.chown.uid !== DEFAULT_USER_UID || options.chown.gid !== DEFAULT_USER_GID)) {
+            FS.attempt.chownSync(tempPath, options.chown.uid, options.chown.gid);
+        }
+        if (options.mode && options.mode !== DEFAULT_FILE_MODE) {
+            FS.attempt.chmodSync(tempPath, options.mode);
+        }
+        try {
+            FS.retry.renameSync(timeout)(tempPath, filePath);
+        }
+        catch (error) {
+            if (!isException(error))
+                throw error;
+            if (error.code !== 'ENAMETOOLONG')
+                throw error;
+            FS.retry.renameSync(timeout)(tempPath, Temp.truncate(filePath));
+        }
+        tempDisposer();
+        tempPath = null;
+    }
+    finally {
+        if (fd)
+            FS.attempt.closeSync(fd);
+        if (tempPath)
+            Temp.purge(tempPath);
+    }
+}
+
+const isObject = value => {
+	const type = typeof value;
+	return value !== null && (type === 'object' || type === 'function');
+};
+
+const disallowedKeys = new Set([
+	'__proto__',
+	'prototype',
+	'constructor',
+]);
+
+const digits = new Set('0123456789');
+
+function getPathSegments(path) {
+	const parts = [];
+	let currentSegment = '';
+	let currentPart = 'start';
+	let isIgnoring = false;
+
+	for (const character of path) {
+		switch (character) {
+			case '\\': {
+				if (currentPart === 'index') {
+					throw new Error('Invalid character in an index');
+				}
+
+				if (currentPart === 'indexEnd') {
+					throw new Error('Invalid character after an index');
+				}
+
+				if (isIgnoring) {
+					currentSegment += character;
+				}
+
+				currentPart = 'property';
+				isIgnoring = !isIgnoring;
+				break;
+			}
+
+			case '.': {
+				if (currentPart === 'index') {
+					throw new Error('Invalid character in an index');
+				}
+
+				if (currentPart === 'indexEnd') {
+					currentPart = 'property';
+					break;
+				}
+
+				if (isIgnoring) {
+					isIgnoring = false;
+					currentSegment += character;
+					break;
+				}
+
+				if (disallowedKeys.has(currentSegment)) {
+					return [];
+				}
+
+				parts.push(currentSegment);
+				currentSegment = '';
+				currentPart = 'property';
+				break;
+			}
+
+			case '[': {
+				if (currentPart === 'index') {
+					throw new Error('Invalid character in an index');
+				}
+
+				if (currentPart === 'indexEnd') {
+					currentPart = 'index';
+					break;
+				}
+
+				if (isIgnoring) {
+					isIgnoring = false;
+					currentSegment += character;
+					break;
+				}
+
+				if (currentPart === 'property') {
+					if (disallowedKeys.has(currentSegment)) {
+						return [];
+					}
+
+					parts.push(currentSegment);
+					currentSegment = '';
+				}
+
+				currentPart = 'index';
+				break;
+			}
+
+			case ']': {
+				if (currentPart === 'index') {
+					parts.push(Number.parseInt(currentSegment, 10));
+					currentSegment = '';
+					currentPart = 'indexEnd';
+					break;
+				}
+
+				if (currentPart === 'indexEnd') {
+					throw new Error('Invalid character after an index');
+				}
+
+				// Falls through
+			}
+
+			default: {
+				if (currentPart === 'index' && !digits.has(character)) {
+					throw new Error('Invalid character in an index');
+				}
+
+				if (currentPart === 'indexEnd') {
+					throw new Error('Invalid character after an index');
+				}
+
+				if (currentPart === 'start') {
+					currentPart = 'property';
+				}
+
+				if (isIgnoring) {
+					isIgnoring = false;
+					currentSegment += '\\';
+				}
+
+				currentSegment += character;
+			}
+		}
+	}
+
+	if (isIgnoring) {
+		currentSegment += '\\';
+	}
+
+	switch (currentPart) {
+		case 'property': {
+			if (disallowedKeys.has(currentSegment)) {
+				return [];
+			}
+
+			parts.push(currentSegment);
+
+			break;
+		}
+
+		case 'index': {
+			throw new Error('Index was not closed');
+		}
+
+		case 'start': {
+			parts.push('');
+
+			break;
+		}
+		// No default
+	}
+
+	return parts;
+}
+
+function isStringIndex(object, key) {
+	if (typeof key !== 'number' && Array.isArray(object)) {
+		const index = Number.parseInt(key, 10);
+		return Number.isInteger(index) && object[index] === object[key];
+	}
+
+	return false;
+}
+
+function assertNotStringIndex(object, key) {
+	if (isStringIndex(object, key)) {
+		throw new Error('Cannot use string index');
+	}
+}
+
+function getProperty(object, path, value) {
+	if (!isObject(object) || typeof path !== 'string') {
+		return value === undefined ? object : value;
+	}
+
+	const pathArray = getPathSegments(path);
+	if (pathArray.length === 0) {
+		return value;
+	}
+
+	for (let index = 0; index < pathArray.length; index++) {
+		const key = pathArray[index];
+
+		if (isStringIndex(object, key)) {
+			object = index === pathArray.length - 1 ? undefined : null;
+		} else {
+			object = object[key];
+		}
+
+		if (object === undefined || object === null) {
+			// `object` is either `undefined` or `null` so we want to stop the loop, and
+			// if this is not the last bit of the path, and
+			// if it didn't return `undefined`
+			// it would return `null` if `object` is `null`
+			// but we want `get({foo: null}, 'foo.bar')` to equal `undefined`, or the supplied value, not `null`
+			if (index !== pathArray.length - 1) {
+				return value;
+			}
+
+			break;
+		}
+	}
+
+	return object === undefined ? value : object;
+}
+
+function setProperty(object, path, value) {
+	if (!isObject(object) || typeof path !== 'string') {
+		return object;
+	}
+
+	const root = object;
+	const pathArray = getPathSegments(path);
+
+	for (let index = 0; index < pathArray.length; index++) {
+		const key = pathArray[index];
+
+		assertNotStringIndex(object, key);
+
+		if (index === pathArray.length - 1) {
+			object[key] = value;
+		} else if (!isObject(object[key])) {
+			object[key] = typeof pathArray[index + 1] === 'number' ? [] : {};
+		}
+
+		object = object[key];
+	}
+
+	return root;
+}
+
+function deleteProperty(object, path) {
+	if (!isObject(object) || typeof path !== 'string') {
+		return false;
+	}
+
+	const pathArray = getPathSegments(path);
+
+	for (let index = 0; index < pathArray.length; index++) {
+		const key = pathArray[index];
+
+		assertNotStringIndex(object, key);
+
+		if (index === pathArray.length - 1) {
+			delete object[key];
+			return true;
+		}
+
+		object = object[key];
+
+		if (!isObject(object)) {
+			return false;
+		}
+	}
+}
+
+function hasProperty(object, path) {
+	if (!isObject(object) || typeof path !== 'string') {
+		return false;
+	}
+
+	const pathArray = getPathSegments(path);
+	if (pathArray.length === 0) {
+		return false;
+	}
+
+	for (const key of pathArray) {
+		if (!isObject(object) || !(key in object) || isStringIndex(object, key)) {
+			return false;
+		}
+
+		object = object[key];
+	}
+
+	return true;
+}
+
+function deepEqual(val1, val2) {
+    return util.isDeepStrictEqual(val1, val2);
+}
+function createPlainObject() {
+    return Object.create(null);
+}
+function cloneObject(source) {
+    return Object.assign(createPlainObject(), source);
+}
+function mergeObject(...sources) {
+    return Object.assign(createPlainObject(), ...sources);
+}
+function deepCloneObject(source) {
+    if (source === null || typeof source !== 'object') {
+        return source;
+    }
+    const cloned = Array.isArray(source) ? [] : {};
+    for (const key in source) {
+        cloned[key] = deepCloneObject(source[key]);
+    }
+    return cloned;
+}
+
+/*
+ * The core code was conceived by sindresorhus and is taken from the following repository:
+ * https://github.com/sindresorhus/conf/blob/main/source/index.ts
+ * license: https://github.com/sindresorhus/conf/blob/main/license
+ */
+const JsonSerializer = {
+    read: (value) => JSON.parse(value),
+    write: (value) => JSON.stringify(value, undefined, '\t')
+};
+const INTERNAL_KEY = '__internal__';
+const MIGRATION_KEY = `${INTERNAL_KEY}.migrationVersion`;
+const BAN_TYPES = new Set(['undefined', 'symbol', 'function']);
+class BaseConf {
+    /**
+     * Configuration file name without extension.
+     */
+    name;
+    /**
+     * Configuration file path.
+     */
+    fileName;
+    events;
+    _store;
+    dir;
+    serializer;
+    validator;
+    defaultValues = {};
+    constructor(options = {}) {
+        const { dir = process.cwd(), name = 'config', ext = '.json', serializer, schema, defaults, migrations } = options;
+        this.dir = dir;
+        this.name = name;
+        this.fileName = path.join(dir, `${name}${ext}`);
+        this.events = new EventTarget();
+        this.serializer = serializer || JsonSerializer;
+        if (schema) {
+            this.validator = new Ajv({ allErrors: true }).compile(schema);
+        }
+        // call the getter to read the store file.
+        const fileStore = this.store;
+        if (defaults) {
+            this.defaultValues = { ...defaults };
+            const store = mergeObject(deepCloneObject(defaults), fileStore);
+            this.validate(store);
+            if (!deepEqual(fileStore, store)) {
+                this.store = store;
+            }
+        }
+        this.migrate(migrations);
+    }
+    *[Symbol.iterator]() {
+        for (const [key, value] of Object.entries(this.store)) {
+            yield [key, value];
+        }
+    }
+    get store() {
+        if (this._store) {
+            return cloneObject(this._store);
+        }
+        this._store = this.read();
+        this.validate(this._store);
+        return this._store;
+    }
+    set store(value) {
+        this.validate(value);
+        this.write(value);
+        this._store = value;
+        this.events.dispatchEvent(new Event('change'));
+    }
+    migrate(migrations) {
+        if (migrations && migrations.length) {
+            let version = getProperty(this.store, MIGRATION_KEY, 0);
+            const _migrations = migrations
+                .sort((a, b) => a.version - b.version)
+                .filter((m) => m.version > version);
+            for (const migration of _migrations) {
+                migration.hook(this, version);
+                const { store } = this;
+                setProperty(store, MIGRATION_KEY, migration.version);
+                version = migration.version;
+                this.store = store;
+            }
+        }
+    }
+    get(key, defaultValue) {
+        return getProperty(this.store, key, defaultValue);
+    }
+    set(key, value) {
+        if (typeof key !== 'string' && typeof key !== 'object') {
+            throw new TypeError(`Expected 'key' to be of type 'string' or 'object', got '${typeof key}'.`);
+        }
+        if (typeof key !== 'object' && value === undefined) {
+            throw new TypeError('Use `delete()` to clear values.');
+        }
+        if (this.containsReservedKey(key)) {
+            throw new TypeError(`Please don't use the ${INTERNAL_KEY} key, as it's used to manage this module internal operations.`);
+        }
+        const { store } = this;
+        const set = (key, value) => {
+            const type = typeof value;
+            if (BAN_TYPES.has(type)) {
+                throw new TypeError(`Setting a value of type '${type}' for key '${key}' is not allowed as it's not supported.`);
+            }
+            setProperty(store, key, value);
+        };
+        if (typeof key === 'object') {
+            const object = key;
+            for (const [key, value] of Object.entries(object)) {
+                set(key, value);
+            }
+        }
+        else {
+            set(key, value);
+        }
+        this.store = store;
+    }
+    /**
+     * Check if an item exists.
+     * @param key The key of the item to check.
+     */
+    has(key) {
+        return hasProperty(this.store, key);
+    }
+    /**
+     * Reset items to their default values, as defined by the `defaults` or `schema` option.
+     * @param keys The keys of the items to reset.
+     */
+    reset(...keys) {
+        for (const key of keys) {
+            const value = deepCloneObject(this.defaultValues[key]);
+            if (value !== undefined && value !== null) {
+                this.set(key, value);
+            }
+        }
+    }
+    delete(key) {
+        const { store } = this;
+        deleteProperty(store, key);
+        this.store = store;
+    }
+    /**
+     * Delete all items. This resets known items to their default values, if
+     * defined by the `defaults` or `schema` option.
+     */
+    clear() {
+        this.store = createPlainObject();
+        this.reset(...Object.keys(this.defaultValues));
+    }
+    ensureDirectory() {
+        fs.mkdirSync(this.dir, { recursive: true });
+    }
+    read() {
+        if (!fs.existsSync(this.fileName)) {
+            this.ensureDirectory();
+            return createPlainObject();
+        }
+        const data = fs.readFileSync(this.fileName, 'utf8');
+        const deserializedData = this.serializer.read(data);
+        return cloneObject(deserializedData);
+    }
+    write(value) {
+        this.ensureDirectory();
+        const data = this.serializer.write(value);
+        const wOptions = { mode: 0o666 };
+        if (process.env.SNAP) {
+            fs.writeFileSync(this.fileName, data, wOptions);
+        }
+        else {
+            try {
+                writeFileSync(this.fileName, data, wOptions);
+            }
+            catch (error) {
+                if (error?.code === 'EXDEV') {
+                    fs.writeFileSync(this.fileName, data, wOptions);
+                    return;
+                }
+                throw error;
+            }
+        }
+    }
+    validate(data) {
+        if (!this.validator) {
+            return;
+        }
+        const valid = this.validator(data);
+        if (valid || !this.validator.errors) {
+            return;
+        }
+        const errorsText = this.validator.errors
+            .map(({ instancePath, message }) => `${instancePath} ${message}`)
+            .join('; ');
+        throw new Error('Config schema violation: ' + errorsText);
+    }
+    containsReservedKey(key) {
+        if (typeof key === 'object') {
+            const firstKey = Object.keys(key)[0];
+            if (firstKey === INTERNAL_KEY) {
+                return true;
+            }
+        }
+        if (typeof key !== 'string') {
+            return false;
+        }
+        if (key.startsWith(`${INTERNAL_KEY}.`)) {
+            return true;
+        }
+        return false;
+    }
+    onDidChange(key, callback) {
+        if (typeof key !== 'string') {
+            throw new TypeError(`Expected 'key' to be of type 'string', got '${typeof key}'.`);
+        }
+        if (typeof callback !== 'function') {
+            throw new TypeError(`Expected 'callback' to be of type 'function', got '${typeof callback}'.`);
+        }
+        return this.handleChange(() => this.get(key), callback);
+    }
+    /**
+     * Watches the whole config object, calling `callback` on any changes.
+     * @param callback A callback function that is called on any changes. When a `key` is first set `oldValue` will be `undefined`, and when a key is deleted `newValue` will be `undefined`.
+     * @returns A function, that when called, will unsubscribe.
+     */
+    onDidAnyChange(callback) {
+        if (typeof callback !== 'function') {
+            throw new TypeError(`Expected 'callback' to be of type 'function', got '${typeof callback}'.`);
+        }
+        return this.handleChange(() => this.store, callback);
+    }
+    handleChange(getter, callback) {
+        let currentValue = getter();
+        const onChange = () => {
+            const oldValue = currentValue;
+            const newValue = getter();
+            if (deepEqual(newValue, oldValue)) {
+                return;
+            }
+            currentValue = newValue;
+            callback.call(this, newValue, oldValue);
+        };
+        this.events.addEventListener('change', onChange);
+        return () => {
+            this.events.removeEventListener('change', onChange);
+        };
+    }
+}
+
+class Conf extends BaseConf {
+    constructor(options = {}) {
+        options.dir = options.dir || electron.app.getPath('userData');
+        super(options);
+    }
+    /**
+     * Register the config ipc handler for use by renderer.
+     */
+    /**
+     * Register the config ipc handler for use by renderer.
+     * @param name The name used to define the renderer process Conf. Default to `config`.
+     */
+    registerRendererListener(name) {
+        const channel = `__electron_conf_${name || this.name}_handler__`;
+        if (!electron.ipcMain.eventNames().some((e) => e === channel)) {
+            electron.ipcMain.handle(channel, (_, action, key, value) => {
+                if (action === 'get') {
+                    return this.get(key, value);
+                }
+                if (action === 'set') {
+                    this.set(key, value);
+                    return;
+                }
+                if (action === 'has') {
+                    return this.has(key);
+                }
+                if (action === 'reset') {
+                    this.reset(key);
+                    return;
+                }
+                if (action === 'delete') {
+                    this.delete(key);
+                    return;
+                }
+                if (action === 'clear') {
+                    this.clear();
+                    return;
+                }
+                return;
+            });
+        }
+    }
+}
+/**
+ * Use Electron config for the specified session.
+ */
+function useConf(session = electron.session.defaultSession, options = { esModule: false }) {
+    const electronVer = process.versions.electron;
+    const electronMajorVer = electronVer ? parseInt(electronVer.split('.')[0]) : 0;
+    const preloadPath = node_url.fileURLToPath(new URL(options.esModule
+        ? 'electron-conf-preload.mjs'
+        : 'electron-conf-preload.cjs', require("url").pathToFileURL(__filename).href));
+    if (electronMajorVer >= 35) {
+        session.registerPreloadScript({ type: 'frame', filePath: preloadPath });
+    }
+    else {
+        session.setPreloads([...session.getPreloads(), preloadPath]);
+    }
+}
+
+exports.Conf = Conf;
+exports.useConf = useConf;

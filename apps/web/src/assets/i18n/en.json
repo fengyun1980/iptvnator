@@ -2144,6 +2144,7 @@
         "SHELL": {
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Sources",
+            "RAIL_TVBOX": "TVBox",
             "RAIL_GLOBAL_FAVORITES": "Favorites",
             "RAIL_GLOBAL_RECENT": "Recently viewed",
             "RAIL_GLOBAL_SEARCH": "Global search",
@@ -2917,5 +2918,37 @@
             "LEAVE_KIDS_TITLE": "Leave the kids profile",
             "LEAVE_KIDS_DESCRIPTION": "Enter the parental PIN to switch to another profile."
         }
+    },
+    "TVBOX": {
+        "TITLE": "TVBox subscription",
+        "SUBTITLE": "Live channels and movies from a TVBox JSON subscription.",
+        "SUBSCRIPTION_URL": "Subscription address",
+        "URL_PLACEHOLDER": "http://server:port/api/tvbox/subscribe?token=...",
+        "URL_HINT": "The address is stored only on this device. TVBox spider (JAR) sites are not supported.",
+        "LOAD": "Load",
+        "LOADING": "Loading…",
+        "CHANGE": "Change subscription",
+        "SITE": "Site",
+        "SEARCH": "Search",
+        "SEARCH_ALL": "All sites",
+        "SEARCH_PLACEHOLDER": "Search movies and series",
+        "CLEAR": "Clear",
+        "SEARCH_RESULTS": "Search results",
+        "NO_RESULTS": "No results",
+        "LIVE_SOURCES": "Live sources",
+        "LIVE_HINT": "Adds the live playlist to your sources.",
+        "LIVE_IMPORT": "Add live",
+        "LIVE_IMPORTED": "Added",
+        "LIVE_ADDED": "Live playlist \"{{name}}\" added.",
+        "LIVE_IMPORT_FAILED": "Could not import this live source.",
+        "BACK": "Back",
+        "EPISODES": "Episodes",
+        "NO_EPISODES": "No playable episode was found for this title.",
+        "PLAYBACK_FAILED": "Playback failed. Try another source.",
+        "URL_REQUIRED": "Enter a subscription address.",
+        "NO_SUPPORTED_SITES": "This subscription has no supported JSON sites.",
+        "NOT_A_SUBSCRIPTION": "The address did not return a TVBox JSON subscription.",
+        "BAD_RESPONSE": "A provider returned an invalid response.",
+        "LOAD_FAILED": "Could not load the TVBox data."
     }
 }

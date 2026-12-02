@@ -286,6 +286,41 @@ export function createWebBackendApp(
         }
     });
 
+    // Raw text/JSON for TVBox subscriptions and CMS APIs. Same target
+    // registration, size cap and timeout as the playlist download path.
+    app.get('/fetch-text', corsMiddleware, async (req, res) => {
+        if (res.destroyed) return;
+        const url = getRegisteredProviderUrl(req, res, providerTargets);
+        if (!url) {
+            return;
+        }
+        const upstream = new AbortController();
+        const abortUpstream = () => upstream.abort();
+        res.once('close', abortUpstream);
+        try {
+            const response = await httpClient.get<string>(url.href, {
+                timeout: PROVIDER_REQUEST_TIMEOUT_MS.playlist,
+                signal: upstream.signal,
+            });
+            upstream.signal.throwIfAborted();
+            res.set('Content-Type', 'text/plain; charset=utf-8');
+            res.set('X-Content-Type-Options', 'nosniff');
+            res.set('Content-Security-Policy', "sandbox; default-src 'none'");
+            res.send(response.data);
+        } catch (error) {
+            if (upstream.signal.aborted) return;
+            logProviderRequestFailure({
+                error,
+                route: '/fetch-text',
+                url,
+            });
+            const providerError = normalizeProviderError(error);
+            res.status(providerError.status).json(providerError);
+        } finally {
+            res.off('close', abortUpstream);
+        }
+    });
+
     app.get('/parse-xml', corsMiddleware, async (req, res) => {
         const url = getRegisteredProviderUrl(req, res, providerTargets);
         if (!url) {

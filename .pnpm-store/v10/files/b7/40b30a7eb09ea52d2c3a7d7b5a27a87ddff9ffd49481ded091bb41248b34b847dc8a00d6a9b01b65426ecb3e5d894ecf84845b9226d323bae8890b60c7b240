@@ -1,0 +1,256 @@
+import { Session } from 'electron';
+import { JSONSchemaType } from 'ajv';
+
+type JSONSchema<T> = JSONSchemaType<T>;
+interface Serializer<T> {
+    /**
+     * Deserialize the config object from a UTF-8 string when reading the config file.
+     * @param raw UTF-8 encoded string.
+     */
+    read: (raw: string) => T;
+    /**
+     * Serialize the config object to a UTF-8 string when writing the config file.
+     * @param value The config object.
+     */
+    write: (value: T) => string;
+}
+type Migration<T extends Record<string, any>> = {
+    /**
+     * Migration version. The initial version must be greater than `0`. A new
+     * version is defined on each migration and is incremented on the previous version.
+     */
+    version: number;
+    /**
+     * Migration hook. You can perform operations to update your configuration.
+     * @param instance config instance.
+     * @param currentVersion current version.
+     */
+    hook: (instance: BaseConf<T>, currentVersion: number) => void;
+};
+type Options$1<T extends Record<string, any>> = {
+    /**
+     * The directory for storing your app's configuration file.
+     *
+     * @default app.getPath('userData')
+     */
+    dir?: string;
+    /**
+     * Configuration file name without extension.
+     *
+     * @default 'config'
+     */
+    name?: string;
+    /**
+     * Configuration file extension.
+     *
+     * @default '.json'
+     */
+    ext?: string;
+    /**
+     * Default config used if there are no existing config.
+     */
+    defaults?: Readonly<T>;
+    /**
+     * Provides functionality to serialize object types to UTF-8 strings and to
+     * deserialize UTF-8 strings into object types.
+     *
+     * By default, `JSON.stringify` is used for serialization and `JSON.parse` is
+     * used for deserialization.
+     *
+     * You would usually not need this, but it could be useful if you want to use
+     * a format other than JSON.
+     */
+    serializer?: Serializer<T>;
+    /**
+     * [JSON Schema](https://json-schema.org) to validate your config data.
+     *
+     * Under the hood, we use the [ajv](https://ajv.js.org/) JSON Schema
+     * validator to validate config data.
+     *
+     * @example
+     * ```
+     * import { Conf } from 'electron-conf/main'
+     *
+     * const schema = {
+     *   type: 'object',
+     *   properties: {
+     *     foo: {
+     *       type: 'string',
+     *       maxLength: 10,
+     *       nullable: true
+     *     }
+     *   }
+     * }
+     *
+     * const conf = new Conf({ schema })
+     * ```
+     */
+    schema?: JSONSchema<T>;
+    /**
+     * You can customize versions and perform operations to migrate configurations.
+     * When instantiated, it will be compared with the version number of the
+     * configuration file and a higher version migration operation will be performed.
+     *
+     * **Note:** The migration version must be greater than `0`. A new version is
+     * defined on each migration and is incremented on the previous version.
+     *
+     * @example
+     * ```
+     * import { Conf } from 'electron-conf/main'
+     *
+     * const migrations = [
+     *  {
+     *    version: 1,
+     *    hook: (conf, version): void => {
+     *      conf.set('foo', 'a')
+     *      console.log(`migrate from ${version} to 1`) // migrate from 0 to 1
+     *    }
+     *  },
+     *  {
+     *    version: 2,
+     *    hook: (conf, version): void => {
+     *      conf.set('foo', 'b')
+     *      console.log(`migrate from ${version} to 2`) // migrate from 1 to 2
+     *    }
+     *  }
+     * ]
+     *
+     * const conf = new Conf({ migrations })
+     * ```
+     */
+    migrations?: Migration<T>[];
+};
+type OnDidChangeCallback<T> = (newValue?: T, oldValue?: T) => void;
+type OnDidAnyChangeCallback<T> = (newValue?: Readonly<T>, oldValue?: Readonly<T>) => void;
+type Unsubscribe = () => void;
+type ConfOptions<T extends Record<string, any>> = Options$1<T>;
+
+declare class BaseConf<T extends Record<string, any> = Record<string, unknown>> implements Iterable<[keyof T, T[keyof T]]> {
+    /**
+     * Configuration file name without extension.
+     */
+    readonly name: string;
+    /**
+     * Configuration file path.
+     */
+    readonly fileName: string;
+    readonly events: EventTarget;
+    private _store?;
+    private dir;
+    private serializer;
+    private validator?;
+    defaultValues: Partial<T>;
+    constructor(options?: Options$1<T>);
+    [Symbol.iterator](): IterableIterator<[keyof T, T[keyof T]]>;
+    get store(): T;
+    set store(value: T);
+    private migrate;
+    /**
+     * Get an item.
+     * @param key The key of the item to get.
+     * @param defaultValue The default value if the item does not exist.
+     *
+     * @example
+     * ```
+     * import { Conf } from 'electron-conf/main'
+     *
+     * const conf = new Conf()
+     *
+     * conf.get('foo')
+     * conf.get('a.b')
+     * ```
+     */
+    get<K extends keyof T>(key: K): T[K];
+    get<K extends keyof T>(key: K, defaultValue: Required<T>[K]): Required<T>[K];
+    get<K extends string, V = unknown>(key: Exclude<K, keyof T>, defaultValue?: V): V;
+    get(key: string, defaultValue?: unknown): unknown;
+    /**
+     * Set an item or multiple items at once.
+     *
+     * @param key The key of the item or a hashmap of items to set at once.
+     * @param value Must be JSON serializable. Trying to set the type `undefined`, `function`, or `symbol` will result in a `TypeError`.
+     *
+     * @example
+     * ```
+     * import { Conf } from 'electron-conf/main'
+     *
+     * const conf = new Conf()
+     *
+     * conf.set('foo', 1)
+     * conf.set('a.b', 2)
+     * conf.set({ foo: 1, a: { b: 2 }})
+     * ```
+     */
+    set<K extends keyof T>(key: K, value?: T[K]): void;
+    set(key: string, value: unknown): void;
+    set(object: Partial<T>): void;
+    set<K extends keyof T>(key: Partial<T> | K | string, value?: T[K] | unknown): void;
+    /**
+     * Check if an item exists.
+     * @param key The key of the item to check.
+     */
+    has<Key extends keyof T>(key: Key | string): boolean;
+    /**
+     * Reset items to their default values, as defined by the `defaults` or `schema` option.
+     * @param keys The keys of the items to reset.
+     */
+    reset<Key extends keyof T>(...keys: Key[]): void;
+    /**
+     * Delete an item.
+     * @param key The key of the item to delete.
+     */
+    delete<Key extends keyof T>(key: Key): void;
+    delete(key: string): void;
+    /**
+     * Delete all items. This resets known items to their default values, if
+     * defined by the `defaults` or `schema` option.
+     */
+    clear(): void;
+    private ensureDirectory;
+    private read;
+    private write;
+    private validate;
+    private containsReservedKey;
+    /**
+     * Watches the given `key`, calling `callback` on any changes.
+     * @param key The key to watch.
+     * @param callback A callback function that is called on any changes. When a `key` is first set `oldValue` will be `undefined`, and when a key is deleted `newValue` will be `undefined`.
+     * @returns A function, that when called, will unsubscribe.
+     */
+    onDidChange<Key extends keyof T>(key: Key, callback: OnDidChangeCallback<T[Key]>): Unsubscribe;
+    onDidChange<Key extends keyof T>(key: string, callback: OnDidChangeCallback<T[Key]>): Unsubscribe;
+    /**
+     * Watches the whole config object, calling `callback` on any changes.
+     * @param callback A callback function that is called on any changes. When a `key` is first set `oldValue` will be `undefined`, and when a key is deleted `newValue` will be `undefined`.
+     * @returns A function, that when called, will unsubscribe.
+     */
+    onDidAnyChange(callback: OnDidAnyChangeCallback<T>): Unsubscribe;
+    private handleChange;
+}
+
+declare class Conf<T extends Record<string, any> = Record<string, unknown>> extends BaseConf<T> {
+    constructor(options?: ConfOptions<T>);
+    /**
+     * Register the config ipc handler for use by renderer.
+     */
+    /**
+     * Register the config ipc handler for use by renderer.
+     * @param name The name used to define the renderer process Conf. Default to `config`.
+     */
+    registerRendererListener(name?: string): void;
+}
+
+type Options = {
+    /**
+     * Attach ES module preload script.
+     *
+     * @default false
+     */
+    esModule: boolean;
+};
+/**
+ * Use Electron config for the specified session.
+ */
+declare function useConf(session?: Session, options?: Options): void;
+
+export { Conf, type ConfOptions, type JSONSchema, type Migration, type Serializer, useConf };

@@ -1,0 +1,15 @@
+import { GeneratorCallback, Tree } from '@nx/devkit';
+import { LinterType } from '@nx/js';
+export interface PlaywrightLinterOptions {
+    project: string;
+    linter: LinterType;
+    enableTypedLinting?: boolean;
+    skipPackageJson: boolean;
+    rootProject: boolean;
+    js?: boolean;
+    /**
+     * Directory from the project root, where the playwright files will be located.
+     **/
+    directory: string;
+}
+export declare function addLinterToPlaywrightProject(tree: Tree, options: PlaywrightLinterOptions): Promise<GeneratorCallback>;

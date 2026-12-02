@@ -1,0 +1,10 @@
+import type { TargetConfiguration } from 'nx/src/devkit-exports';
+/**
+ * `target` with the `@nx-depends-on` and `@nx-ignore-server-inputs`
+ * directives of a workspace-relative test file applied. A directive that lists
+ * no projects, has a value it does not take, or is not supported
+ * (`ignoreServerInputs: false`) is skipped with a warning.
+ */
+export declare function applyTestFileDirectives(target: TargetConfiguration, workspaceRoot: string, file: string, options: {
+    ignoreServerInputs: boolean;
+}): TargetConfiguration;

@@ -2144,6 +2144,7 @@
         "SHELL": {
             "RAIL_DASHBOARD": "仪表盘",
             "RAIL_SOURCES": "源",
+            "RAIL_TVBOX": "TVBox",
             "RAIL_GLOBAL_FAVORITES": "收藏",
             "RAIL_GLOBAL_RECENT": "最近观看",
             "RAIL_GLOBAL_SEARCH": "全局搜索",
@@ -2917,5 +2918,37 @@
             "LEAVE_KIDS_TITLE": "退出儿童个人资料",
             "LEAVE_KIDS_DESCRIPTION": "输入家长 PIN 码以切换到其他个人资料。"
         }
+    },
+    "TVBOX": {
+        "TITLE": "TVBox 订阅",
+        "SUBTITLE": "从 TVBox JSON 订阅中观看直播频道与影视。",
+        "SUBSCRIPTION_URL": "订阅地址",
+        "URL_PLACEHOLDER": "http://服务器:端口/api/tvbox/subscribe?token=...",
+        "URL_HINT": "地址只保存在本机。暂不支持 TVBox 爬虫（JAR）类站点。",
+        "LOAD": "加载",
+        "LOADING": "加载中…",
+        "CHANGE": "更换订阅",
+        "SITE": "站点",
+        "SEARCH": "搜索",
+        "SEARCH_ALL": "全部站点",
+        "SEARCH_PLACEHOLDER": "搜索电影、剧集",
+        "CLEAR": "清除",
+        "SEARCH_RESULTS": "搜索结果",
+        "NO_RESULTS": "没有结果",
+        "LIVE_SOURCES": "直播源",
+        "LIVE_HINT": "将该直播列表添加到“源”中。",
+        "LIVE_IMPORT": "添加直播",
+        "LIVE_IMPORTED": "已添加",
+        "LIVE_ADDED": "已添加直播列表“{{name}}”。",
+        "LIVE_IMPORT_FAILED": "无法导入该直播源。",
+        "BACK": "返回",
+        "EPISODES": "剧集",
+        "NO_EPISODES": "该影片没有找到可播放的剧集。",
+        "PLAYBACK_FAILED": "播放失败，请尝试其他来源。",
+        "URL_REQUIRED": "请输入订阅地址。",
+        "NO_SUPPORTED_SITES": "该订阅没有受支持的 JSON 站点。",
+        "NOT_A_SUBSCRIPTION": "该地址返回的不是 TVBox JSON 订阅。",
+        "BAD_RESPONSE": "服务端返回了无效数据。",
+        "LOAD_FAILED": "无法加载 TVBox 数据。"
     }
 }

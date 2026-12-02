@@ -1,0 +1,52 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createNodesV2 = exports.createNodes = void 0;
+const devkit_1 = require("@nx/devkit");
+const internal_1 = require("@nx/devkit/internal");
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
+const create_script_nodes_1 = require("./create-script-nodes");
+exports.createNodes = (0, create_script_nodes_1.createScriptNodes)({
+    cacheName: 'js-node-scripts',
+    technology: 'node',
+    claims: (shebang) => shebang.interpreter === 'node',
+    command: (file, shebang, watch) => ['node', ...(watch ? ['--watch'] : []), ...shebang.args, file].join(' '),
+    extraTargets: createBinTargets,
+});
+exports.createNodesV2 = exports.createNodes;
+async function createBinTargets(projectRoot, workspaceRoot, options) {
+    const packageJsonPath = (0, node_path_1.join)(workspaceRoot, projectRoot, 'package.json');
+    if (!(0, node_fs_1.existsSync)(packageJsonPath)) {
+        return {};
+    }
+    const bins = readBinEntries((0, devkit_1.readJsonFile)(packageJsonPath));
+    if (!bins.length) {
+        return {};
+    }
+    const binFiles = bins.map(([, path]) => node_path_1.posix.join(projectRoot, node_path_1.posix.normalize(path)));
+    const tracked = new Set(await (0, internal_1.globWithWorkspaceContext)(workspaceRoot, binFiles));
+    const targets = {};
+    bins.forEach(([name, path], i) => {
+        const target = {
+            command: `node ${(0, create_script_nodes_1.quoteShellArg)(node_path_1.posix.normalize(path))}`,
+            options: { cwd: projectRoot },
+            cache: false,
+            metadata: {
+                technologies: ['node'],
+                description: `Runs the ${name} bin`,
+            },
+        };
+        if (!tracked.has(binFiles[i])) {
+            target.dependsOn = options?.binDependsOn ?? ['build'];
+        }
+        targets[name] = target;
+    });
+    return targets;
+}
+function readBinEntries(packageJson) {
+    const { name, bin } = packageJson;
+    if (typeof bin === 'string') {
+        return name ? [[name.replace(/^@[^/]+\//, ''), bin]] : [];
+    }
+    return Object.entries(bin ?? {}).filter((entry) => typeof entry[1] === 'string');
+}

@@ -1,0 +1,24 @@
+import { type CreateNodes, type TargetConfiguration } from '@nx/devkit';
+import { type Shebang } from './shebang';
+export interface ScriptPluginOptions {
+    /** Runs claimed scripts in watch mode as continuous targets. Defaults to `true`. */
+    watch?: boolean;
+}
+export interface ScriptPluginDefinition<T extends ScriptPluginOptions> {
+    /** Prefix of the plugin's cache file. */
+    cacheName: string;
+    technology: string;
+    /** Only files whose shebang the plugin claims become targets. */
+    claims(shebang: Shebang): boolean;
+    /** `file` is relative to the target's cwd. */
+    command(file: string, shebang: Shebang, watch: boolean): string;
+    /** Targets not tied to a shebang; claimed scripts win on name clashes. */
+    extraTargets?(projectRoot: string, workspaceRoot: string, options: T): Promise<ScriptTargets>;
+}
+export type ScriptTargets = Record<string, TargetConfiguration>;
+export declare function createScriptNodes<T extends ScriptPluginOptions>(definition: ScriptPluginDefinition<T>): CreateNodes<T>;
+/**
+ * Quotes a path for a shell command when the shell would split or expand it.
+ * Double quotes keep spaces intact in sh and cmd.exe; cmd.exe still expands `%VAR%`.
+ */
+export declare function quoteShellArg(arg: string): string;

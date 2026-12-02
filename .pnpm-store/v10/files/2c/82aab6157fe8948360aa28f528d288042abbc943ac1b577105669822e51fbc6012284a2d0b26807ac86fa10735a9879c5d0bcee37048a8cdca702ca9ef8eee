@@ -1,0 +1,42 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.applyTestFileDirectives = applyTestFileDirectives;
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
+const devkit_internals_1 = require("nx/src/devkit-internals");
+const nx_directives_1 = require("./nx-directives");
+const test_file_depends_on_1 = require("./test-file-depends-on");
+const without_server_inputs_1 = require("./without-server-inputs");
+/**
+ * `target` with the `@nx-depends-on` and `@nx-ignore-server-inputs`
+ * directives of a workspace-relative test file applied. A directive that lists
+ * no projects, has a value it does not take, or is not supported
+ * (`ignoreServerInputs: false`) is skipped with a warning.
+ */
+function applyTestFileDirectives(target, workspaceRoot, file, options) {
+    const directives = (0, nx_directives_1.parseNxDirectives)((0, node_fs_1.readFileSync)((0, node_path_1.join)(workspaceRoot, file), 'utf-8'));
+    let result = target;
+    const dependsOn = directives.get('depends-on');
+    if (dependsOn !== undefined) {
+        const projects = (0, test_file_depends_on_1.dependsOnProjects)(dependsOn);
+        if (projects.length === 0) {
+            (0, devkit_internals_1.emitPluginWorkerLog)('warn', `${file}: "@nx-depends-on:" lists no projects, so Nx ignores it. List the projects the test depends on, separated by commas.`);
+        }
+        else {
+            result = (0, test_file_depends_on_1.scopeTestTargetToProjects)(result, projects);
+        }
+    }
+    const ignoreServerInputs = directives.get('ignore-server-inputs');
+    if (ignoreServerInputs !== undefined) {
+        if (!options.ignoreServerInputs) {
+            (0, devkit_internals_1.emitPluginWorkerLog)('warn', `${file}: "@nx-ignore-server-inputs" is not supported in this test file, so Nx ignores it.`);
+        }
+        else if (ignoreServerInputs.some((value) => value !== '')) {
+            (0, devkit_internals_1.emitPluginWorkerLog)('warn', `${file}: "@nx-ignore-server-inputs" takes no value, so Nx ignores it. Write "// @nx-ignore-server-inputs" alone.`);
+        }
+        else if (result.dependsOn) {
+            result = { ...result, dependsOn: (0, without_server_inputs_1.withoutServerInputs)(result.dependsOn) };
+        }
+    }
+    return result;
+}

@@ -1,0 +1,235 @@
+import * as i0 from '@angular/core';
+import { InjectionToken, inject, input, numberAttribute, computed, isDevMode, ChangeDetectionStrategy, Component, NgModule, makeEnvironmentProviders } from '@angular/core';
+
+const NGX_SKELETON_LOADER_CONFIG = new InjectionToken('ngx-skeleton-loader.config');
+
+// Converts a size (e.g. `10`, `'1.5'`, `'10rem'`) into a CSS value, using `unit` if it has none
+const toCSSSize = (size, unit) => {
+    const [, value, sizeUnit] = `${size ?? ''}`.trim().match(/^(\d*\.?\d+)(px|em|rem|%|vh|vw)?$/) || [];
+    return value ? `${Number(value)}${sizeUnit || unit}` : null;
+};
+/**
+ * The `NgxSkeletonLoaderComponent` is a standalone Angular component that provides a skeleton
+ * loader UI element.
+ * It can be used to display a loading state before the actual content is available.
+ * The component can be configured with various options such as the number of elements, appearance,
+ * animation, and theme.
+ */
+class NgxSkeletonLoaderComponent {
+    constructor() {
+        /**
+         * Injects the `NgxSkeletonLoaderConfig` configuration object, which is optional.
+         * This configuration object provides various options for customizing the behavior
+         * and appearance of the `NgxSkeletonLoaderComponent`.
+         */
+        this.#config = inject(NGX_SKELETON_LOADER_CONFIG, { optional: true });
+        /**
+         * The `count` property is an input that determines the number of skeleton loader elements
+         * to display.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or 1 if the config
+         * is not provided.
+         * The `transform: numberAttribute` option ensures that the input value is converted to a number.
+         */
+        this.count = input(this.#config?.count || 1, { ...(ngDevMode ? { debugName: "count" } : /* istanbul ignore next */ {}), transform: numberAttribute });
+        /**
+         * The `loadingText` property is an input that determines the text to display while the content
+         * is loading.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or 'Loading...'
+         * if the config is not provided.
+         */
+        this.loadingText = input(this.#config?.loadingText || 'Loading...', /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "loadingText" }] : /* istanbul ignore next */ []));
+        /**
+         * The `appearance` property is an input that determines the visual appearance of the skeleton
+         * loader.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or 'line' if the
+         * config is not provided.
+         * The available appearance options are defined in the `NgxSkeletonLoaderConfig['appearance']`
+         * type.
+         */
+        this.appearance = input(this.#config?.appearance || 'line', /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "appearance" }] : /* istanbul ignore next */ []));
+        /**
+         * The `animation` property is an input that determines the type of animation to apply to the
+         * skeleton loader.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or 'progress' if
+         * the config is not provided.
+         * The available animation options are defined in the `NgxSkeletonLoaderConfig['animation']` type.
+         */
+        this.animation = input(this.#config?.animation || 'progress', /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "animation" }] : /* istanbul ignore next */ []));
+        /**
+         * The `ariaLabel` property is an input that determines the ARIA label to be used for the skeleton
+         * loader element. This is useful for providing accessibility information to screen readers.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or 'loading' if the
+         * config is not provided.
+         */
+        this.ariaLabel = input(this.#config?.ariaLabel || 'loading', /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "ariaLabel" }] : /* istanbul ignore next */ []));
+        /**
+         * The `theme` property is an input that determines the theme configuration for the skeleton
+         * loader.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or `null` if the
+         * config is not provided.
+         * The theme configuration is defined by the `NgxSkeletonLoaderConfigTheme` type, which allows
+         * customizing various aspects of the skeleton loader's appearance, such as colors, animation,
+         * etc.
+         */
+        this.theme = input(this.#config?.theme || null, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "theme" }] : /* istanbul ignore next */ []));
+        /**
+         * The `size` property is an input that determines the size of the skeleton loader.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or `null` if the
+         * config is not provided.
+         * The size can be specified as a number (in pixels) (e.g., '50', '200').
+         */
+        this.size = input(this.#config?.size || null, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "size" }] : /* istanbul ignore next */ []));
+        /**
+         * The `measureUnit` property is an input that determines the unit of measurement for the size
+         * of the skeleton loader.
+         * It is initialized with the value from the `NgxSkeletonLoaderConfig` object, or 'px' if the
+         * config is not provided.
+         * This allows the size to be specified in different units, such as 'px', 'em', etc.
+         */
+        this.measureUnit = input(this.#config?.measureUnit || 'px', /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "measureUnit" }] : /* istanbul ignore next */ []));
+        /** Shortcuts for `width`, `height` and `border-radius` styles (same values as `size`) */
+        this.width = input(null, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "width" }] : /* istanbul ignore next */ []));
+        this.height = input(null, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "height" }] : /* istanbul ignore next */ []));
+        this.borderRadius = input(null, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "borderRadius" }] : /* istanbul ignore next */ []));
+        /** Color scheme: 'light' (default), 'auto' (follows the user's preference) or 'dark' */
+        this.colorScheme = input(this.#config?.colorScheme || 'light', /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "colorScheme" }] : /* istanbul ignore next */ []));
+        /**
+         * The `items` property is a computed property that generates an array of indices based on the
+         * `count` input.
+         * If the `appearance` is set to 'custom-content', the `count` is forced to 1 to ensure that the
+         * skeleton loader is displayed as a single DOM node, as required by the 'custom-content'
+         * appearance.
+         * This computed property is used to render the appropriate number of skeleton loader elements.
+         */
+        this.items = computed(() => {
+            let count = this.count() || 1;
+            // Force count to 1 when custom-content is used
+            if (this.appearance() === 'custom-content' && count !== 1) {
+                // Shows error message only in Development
+                if (isDevMode()) {
+                    // eslint-disable-next-line no-console
+                    console.error(`\`NgxSkeletonLoaderComponent\` enforces elements with "custom-content" appearance as DOM nodes. Forcing "count" to "1".`);
+                }
+                count = 1;
+            }
+            return [...Array(count)].map((_, index) => index);
+        }, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "items" }] : /* istanbul ignore next */ []));
+        /** Item classes. Custom animations are `animation-` prefixed to avoid collisions */
+        this.classes = computed(() => {
+            const appearance = this.appearance();
+            const animation = this.animation();
+            return `${/^(circle|square|custom-content)$/.test(appearance) ? appearance : ''} ${!animation || animation === 'false'
+                ? ''
+                : /^(wave|(progress|pulse)(-dark)?)$/.test(animation)
+                    ? animation
+                    : `animation-${animation}`}`;
+        }, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "classes" }] : /* istanbul ignore next */ []));
+        /**
+         * The `squareSize` property is a computed property that calculates the size of the skeleton
+         * loader when the appearance is set to 'square'.
+         * It checks the `size` input and ensures that it is a valid number, optionally with a CSS unit
+         * that takes precedence over `measureUnit` (e.g. '1.5', '10rem'). If the `size` is not valid,
+         * or the `appearance` is not 'square', it returns `null`.
+         * This computed property is used to set the width and height of the skeleton loader when it
+         * is displayed as a square.
+         */
+        this.squareSize = computed(() => this.appearance() === 'square' ? toCSSSize(this.size(), this.measureUnit()) : null, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "squareSize" }] : /* istanbul ignore next */ []));
+        /**
+         * A computed property that returns the final theme configuration for the skeleton loader.
+         * If the `extendsFromRoot` property is set in the `NgxSkeletonLoaderConfig`, the theme is merged
+         * with the root theme configuration. Otherwise, the theme is returned as-is.
+         * This allows the skeleton loader to inherit global theme settings while still allowing for
+         * component-specific theme customization.
+         */
+        this.styles = computed(() => {
+            const size = this.squareSize();
+            const colorScheme = this.colorScheme();
+            const unit = this.measureUnit();
+            const width = toCSSSize(this.width(), unit);
+            const height = toCSSSize(this.height(), unit);
+            const borderRadius = toCSSSize(this.borderRadius(), unit);
+            const { extendsFromRoot, ...styles } = {
+                ...(colorScheme !== 'light' && { 'color-scheme': colorScheme === 'auto' ? 'light dark' : colorScheme }),
+                ...(this.#config?.theme?.extendsFromRoot && this.#config.theme),
+                ...this.theme(),
+                ...(width && { width }),
+                ...(height && { height }),
+                ...(borderRadius && { 'border-radius': borderRadius }),
+                ...(size && { width: size, height: size }),
+            };
+            return styles;
+        }, /* @ts-ignore */
+        ...(ngDevMode ? [{ debugName: "styles" }] : /* istanbul ignore next */ []));
+    }
+    /**
+     * Injects the `NgxSkeletonLoaderConfig` configuration object, which is optional.
+     * This configuration object provides various options for customizing the behavior
+     * and appearance of the `NgxSkeletonLoaderComponent`.
+     */
+    #config;
+    static { this.ɵfac = i0.ɵɵngDeclareFactory({ minVersion: "12.0.0", version: "22.0.0", ngImport: i0, type: NgxSkeletonLoaderComponent, deps: [], target: i0.ɵɵFactoryTarget.Component }); }
+    static { this.ɵcmp = i0.ɵɵngDeclareComponent({ minVersion: "17.0.0", version: "22.0.0", type: NgxSkeletonLoaderComponent, isStandalone: true, selector: "ngx-skeleton-loader", inputs: { count: { classPropertyName: "count", publicName: "count", isSignal: true, isRequired: false, transformFunction: null }, loadingText: { classPropertyName: "loadingText", publicName: "loadingText", isSignal: true, isRequired: false, transformFunction: null }, appearance: { classPropertyName: "appearance", publicName: "appearance", isSignal: true, isRequired: false, transformFunction: null }, animation: { classPropertyName: "animation", publicName: "animation", isSignal: true, isRequired: false, transformFunction: null }, ariaLabel: { classPropertyName: "ariaLabel", publicName: "ariaLabel", isSignal: true, isRequired: false, transformFunction: null }, theme: { classPropertyName: "theme", publicName: "theme", isSignal: true, isRequired: false, transformFunction: null }, size: { classPropertyName: "size", publicName: "size", isSignal: true, isRequired: false, transformFunction: null }, measureUnit: { classPropertyName: "measureUnit", publicName: "measureUnit", isSignal: true, isRequired: false, transformFunction: null }, width: { classPropertyName: "width", publicName: "width", isSignal: true, isRequired: false, transformFunction: null }, height: { classPropertyName: "height", publicName: "height", isSignal: true, isRequired: false, transformFunction: null }, borderRadius: { classPropertyName: "borderRadius", publicName: "borderRadius", isSignal: true, isRequired: false, transformFunction: null }, colorScheme: { classPropertyName: "colorScheme", publicName: "colorScheme", isSignal: true, isRequired: false, transformFunction: null } }, host: { attributes: { "role": "progressbar", "aria-busy": "true", "aria-valuemin": "0", "aria-valuemax": "100" }, properties: { "attr.aria-label": "ariaLabel()", "attr.aria-valuetext": "loadingText()" } }, ngImport: i0, template: "@let appearanceValue = appearance();\n@for (item of items(); track item) {\n  <div\n    class=\"skeleton-loader\"\n    [class]=\"classes()\"\n    aria-hidden=\"true\"\n    [style]=\"styles()\"\n    [style.--ngx-skeleton-loader-index]=\"item || null\"\n    >\n    @if (appearanceValue  === 'custom-content') {\n      <ng-content></ng-content>\n    }\n  </div>\n}\n", styles: [":host{display:block}.skeleton-loader{box-sizing:border-box;color-scheme:var(--ngx-skeleton-loader-color-scheme, light);overflow:hidden;position:relative;contain:layout paint;background:var(--ngx-skeleton-loader-base-color, light-dark(rgb(239, 241, 246), rgb(48, 52, 61))) no-repeat;border-radius:4px;width:100%;height:20px;display:inline-block;margin-bottom:10px}.skeleton-loader:before{box-sizing:border-box}.skeleton-loader.circle{width:40px;height:40px;margin:5px;border-radius:50%}.skeleton-loader.square{width:40px;height:40px;margin:5px}.skeleton-loader.progress,.skeleton-loader.progress-dark,.skeleton-loader.wave{isolation:isolate}.skeleton-loader.progress:before,.skeleton-loader.progress-dark:before,.skeleton-loader.wave:before{will-change:transform;animation:progress var(--ngx-skeleton-loader-animation-duration, 2s) ease-in-out infinite;animation-delay:calc(var(--ngx-skeleton-loader-index, 0) * var(--ngx-skeleton-loader-animation-stagger, 0s));background-size:200px 100%;background-repeat:no-repeat;background-position:right;position:absolute;z-index:1;top:0;left:0;width:calc(100% + 200px);height:100%;content:\"\"}.skeleton-loader.progress:dir(rtl):before,.skeleton-loader.progress-dark:dir(rtl):before,.skeleton-loader.wave:dir(rtl):before{animation-direction:reverse}.skeleton-loader.progress:before{background-image:var(--ngx-skeleton-loader-background-image-light-mode, linear-gradient(90deg, var(--ngx-skeleton-loader-light-mode-color-to, rgba(255, 255, 255, 0)), var(--ngx-skeleton-loader-light-mode-color, light-dark(rgba(255, 255, 255, .6), rgba(255, 255, 255, .1))), var(--ngx-skeleton-loader-light-mode-color-to, rgba(255, 255, 255, 0))))}.skeleton-loader.wave:before{background-image:linear-gradient(120deg,transparent 30%,var(--ngx-skeleton-loader-light-mode-color, light-dark(rgba(255, 255, 255, .6), rgba(255, 255, 255, .1))),transparent 70%)}.skeleton-loader.progress-dark:before{background-image:var(--ngx-skeleton-loader-background-image-dark-mode, linear-gradient(90deg, var(--ngx-skeleton-loader-dark-mode-color-to, transparent), var(--ngx-skeleton-loader-dark-mode-color, rgba(0, 0, 0, .2)), var(--ngx-skeleton-loader-dark-mode-color-to, transparent)))}.skeleton-loader.pulse{will-change:opacity;animation:pulse var(--ngx-skeleton-loader-animation-duration, 2s) cubic-bezier(.4,0,.2,1) infinite;animation-delay:calc(.5s + var(--ngx-skeleton-loader-index, 0) * var(--ngx-skeleton-loader-animation-stagger, 0s))}.skeleton-loader.pulse-dark{background:var(--ngx-skeleton-loader-dark-mode-color, rgba(0, 0, 0, .2));will-change:opacity;animation:pulse var(--ngx-skeleton-loader-animation-duration, 2s) cubic-bezier(.4,0,.2,1) infinite;animation-delay:calc(.5s + var(--ngx-skeleton-loader-index, 0) * var(--ngx-skeleton-loader-animation-stagger, 0s))}.skeleton-loader.custom-content{height:100%;background:none}@media(prefers-reduced-motion:reduce){.skeleton-loader.pulse,.skeleton-loader.pulse-dark,.skeleton-loader.progress:before,.skeleton-loader.progress-dark:before,.skeleton-loader.wave:before{animation:none;will-change:auto}.skeleton-loader[class*=animation-],.skeleton-loader[class*=animation-]:before,.skeleton-loader[class*=animation-]:after{animation:none;will-change:auto}.skeleton-loader.progress:before,.skeleton-loader.progress-dark:before,.skeleton-loader.wave:before{background-image:none}}@media(hover:hover)and (pointer:fine){.skeleton-loader{-webkit-user-select:none;user-select:none;cursor:wait}}@keyframes progress{0%{transform:translate3d(-100%,0,0)}to{transform:translateZ(0)}}@keyframes pulse{0%{opacity:1}50%{opacity:.4}to{opacity:1}}\n"], changeDetection: i0.ChangeDetectionStrategy.OnPush }); }
+}
+i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "22.0.0", ngImport: i0, type: NgxSkeletonLoaderComponent, decorators: [{
+            type: Component,
+            args: [{ selector: 'ngx-skeleton-loader', changeDetection: ChangeDetectionStrategy.OnPush, host: {
+                        role: 'progressbar',
+                        'aria-busy': 'true',
+                        'aria-valuemin': '0',
+                        'aria-valuemax': '100',
+                        '[attr.aria-label]': 'ariaLabel()',
+                        '[attr.aria-valuetext]': 'loadingText()',
+                    }, template: "@let appearanceValue = appearance();\n@for (item of items(); track item) {\n  <div\n    class=\"skeleton-loader\"\n    [class]=\"classes()\"\n    aria-hidden=\"true\"\n    [style]=\"styles()\"\n    [style.--ngx-skeleton-loader-index]=\"item || null\"\n    >\n    @if (appearanceValue  === 'custom-content') {\n      <ng-content></ng-content>\n    }\n  </div>\n}\n", styles: [":host{display:block}.skeleton-loader{box-sizing:border-box;color-scheme:var(--ngx-skeleton-loader-color-scheme, light);overflow:hidden;position:relative;contain:layout paint;background:var(--ngx-skeleton-loader-base-color, light-dark(rgb(239, 241, 246), rgb(48, 52, 61))) no-repeat;border-radius:4px;width:100%;height:20px;display:inline-block;margin-bottom:10px}.skeleton-loader:before{box-sizing:border-box}.skeleton-loader.circle{width:40px;height:40px;margin:5px;border-radius:50%}.skeleton-loader.square{width:40px;height:40px;margin:5px}.skeleton-loader.progress,.skeleton-loader.progress-dark,.skeleton-loader.wave{isolation:isolate}.skeleton-loader.progress:before,.skeleton-loader.progress-dark:before,.skeleton-loader.wave:before{will-change:transform;animation:progress var(--ngx-skeleton-loader-animation-duration, 2s) ease-in-out infinite;animation-delay:calc(var(--ngx-skeleton-loader-index, 0) * var(--ngx-skeleton-loader-animation-stagger, 0s));background-size:200px 100%;background-repeat:no-repeat;background-position:right;position:absolute;z-index:1;top:0;left:0;width:calc(100% + 200px);height:100%;content:\"\"}.skeleton-loader.progress:dir(rtl):before,.skeleton-loader.progress-dark:dir(rtl):before,.skeleton-loader.wave:dir(rtl):before{animation-direction:reverse}.skeleton-loader.progress:before{background-image:var(--ngx-skeleton-loader-background-image-light-mode, linear-gradient(90deg, var(--ngx-skeleton-loader-light-mode-color-to, rgba(255, 255, 255, 0)), var(--ngx-skeleton-loader-light-mode-color, light-dark(rgba(255, 255, 255, .6), rgba(255, 255, 255, .1))), var(--ngx-skeleton-loader-light-mode-color-to, rgba(255, 255, 255, 0))))}.skeleton-loader.wave:before{background-image:linear-gradient(120deg,transparent 30%,var(--ngx-skeleton-loader-light-mode-color, light-dark(rgba(255, 255, 255, .6), rgba(255, 255, 255, .1))),transparent 70%)}.skeleton-loader.progress-dark:before{background-image:var(--ngx-skeleton-loader-background-image-dark-mode, linear-gradient(90deg, var(--ngx-skeleton-loader-dark-mode-color-to, transparent), var(--ngx-skeleton-loader-dark-mode-color, rgba(0, 0, 0, .2)), var(--ngx-skeleton-loader-dark-mode-color-to, transparent)))}.skeleton-loader.pulse{will-change:opacity;animation:pulse var(--ngx-skeleton-loader-animation-duration, 2s) cubic-bezier(.4,0,.2,1) infinite;animation-delay:calc(.5s + var(--ngx-skeleton-loader-index, 0) * var(--ngx-skeleton-loader-animation-stagger, 0s))}.skeleton-loader.pulse-dark{background:var(--ngx-skeleton-loader-dark-mode-color, rgba(0, 0, 0, .2));will-change:opacity;animation:pulse var(--ngx-skeleton-loader-animation-duration, 2s) cubic-bezier(.4,0,.2,1) infinite;animation-delay:calc(.5s + var(--ngx-skeleton-loader-index, 0) * var(--ngx-skeleton-loader-animation-stagger, 0s))}.skeleton-loader.custom-content{height:100%;background:none}@media(prefers-reduced-motion:reduce){.skeleton-loader.pulse,.skeleton-loader.pulse-dark,.skeleton-loader.progress:before,.skeleton-loader.progress-dark:before,.skeleton-loader.wave:before{animation:none;will-change:auto}.skeleton-loader[class*=animation-],.skeleton-loader[class*=animation-]:before,.skeleton-loader[class*=animation-]:after{animation:none;will-change:auto}.skeleton-loader.progress:before,.skeleton-loader.progress-dark:before,.skeleton-loader.wave:before{background-image:none}}@media(hover:hover)and (pointer:fine){.skeleton-loader{-webkit-user-select:none;user-select:none;cursor:wait}}@keyframes progress{0%{transform:translate3d(-100%,0,0)}to{transform:translateZ(0)}}@keyframes pulse{0%{opacity:1}50%{opacity:.4}to{opacity:1}}\n"] }]
+        }], propDecorators: { count: [{ type: i0.Input, args: [{ isSignal: true, alias: "count", required: false }] }], loadingText: [{ type: i0.Input, args: [{ isSignal: true, alias: "loadingText", required: false }] }], appearance: [{ type: i0.Input, args: [{ isSignal: true, alias: "appearance", required: false }] }], animation: [{ type: i0.Input, args: [{ isSignal: true, alias: "animation", required: false }] }], ariaLabel: [{ type: i0.Input, args: [{ isSignal: true, alias: "ariaLabel", required: false }] }], theme: [{ type: i0.Input, args: [{ isSignal: true, alias: "theme", required: false }] }], size: [{ type: i0.Input, args: [{ isSignal: true, alias: "size", required: false }] }], measureUnit: [{ type: i0.Input, args: [{ isSignal: true, alias: "measureUnit", required: false }] }], width: [{ type: i0.Input, args: [{ isSignal: true, alias: "width", required: false }] }], height: [{ type: i0.Input, args: [{ isSignal: true, alias: "height", required: false }] }], borderRadius: [{ type: i0.Input, args: [{ isSignal: true, alias: "borderRadius", required: false }] }], colorScheme: [{ type: i0.Input, args: [{ isSignal: true, alias: "colorScheme", required: false }] }] } });
+
+/** @deprecated Import the standalone `NgxSkeletonLoaderComponent` and use `provideNgxSkeletonLoader()` */
+class NgxSkeletonLoaderModule {
+    /** @deprecated Use `provideNgxSkeletonLoader()` */
+    static forRoot(config) {
+        return {
+            ngModule: NgxSkeletonLoaderModule,
+            providers: [{ provide: NGX_SKELETON_LOADER_CONFIG, useValue: config }],
+        };
+    }
+    static { this.ɵfac = i0.ɵɵngDeclareFactory({ minVersion: "12.0.0", version: "22.0.0", ngImport: i0, type: NgxSkeletonLoaderModule, deps: [], target: i0.ɵɵFactoryTarget.NgModule }); }
+    static { this.ɵmod = i0.ɵɵngDeclareNgModule({ minVersion: "14.0.0", version: "22.0.0", ngImport: i0, type: NgxSkeletonLoaderModule, imports: [NgxSkeletonLoaderComponent], exports: [NgxSkeletonLoaderComponent] }); }
+    static { this.ɵinj = i0.ɵɵngDeclareInjector({ minVersion: "12.0.0", version: "22.0.0", ngImport: i0, type: NgxSkeletonLoaderModule }); }
+}
+i0.ɵɵngDeclareClassMetadata({ minVersion: "12.0.0", version: "22.0.0", ngImport: i0, type: NgxSkeletonLoaderModule, decorators: [{
+            type: NgModule,
+            args: [{
+                    imports: [NgxSkeletonLoaderComponent],
+                    exports: [NgxSkeletonLoaderComponent],
+                }]
+        }] });
+
+function provideNgxSkeletonLoader(config) {
+    return makeEnvironmentProviders([
+        { provide: NGX_SKELETON_LOADER_CONFIG, useValue: config },
+    ]);
+}
+
+/*
+ * Public API Surface of ngx-skeleton-loader
+ */
+
+/**
+ * Generated bundle index. Do not edit.
+ */
+
+export { NGX_SKELETON_LOADER_CONFIG, NgxSkeletonLoaderComponent, NgxSkeletonLoaderModule, provideNgxSkeletonLoader };
+//# sourceMappingURL=ngx-skeleton-loader.mjs.map

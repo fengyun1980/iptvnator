@@ -115,6 +115,7 @@ public class WebBackend {
             return json(200, out);
         }
         if ("GET".equals(method) && path.equals("/parse")) return parse(query);
+        if ("GET".equals(method) && path.equals("/fetch-text")) return fetchText(query);
         if ("POST".equals(method) && path.equals("/parse/cancel")) {
             String id = query.get("requestId");
             if (!PlaylistDownloads.validId(id)) return json(400, error("Invalid playlist request ID", 400));
@@ -178,6 +179,29 @@ public class WebBackend {
             return parsePlaylist(query, (String) target, request);
         } finally {
             playlistDownloads.finish(id, request);
+        }
+    }
+
+    private Response fetchText(Map<String, String> query) {
+        Object target = registeredTarget(query);
+        if (target instanceof Response) return (Response) target;
+        Map<String, String> headers = new LinkedHashMap<String, String>();
+        String userAgent = query.get("userAgent");
+        if (userAgent != null) headers.put("User-Agent", userAgent);
+        try {
+            HttpFetcher.Result result = fetcher.get((String) target, headers, TIMEOUT_PLAYLIST_MS);
+            return new Response(200, "text/plain; charset=utf-8", result.body.getBytes(UTF8));
+        } catch (ProviderException e) {
+            Map<String, Object> err = Json.object();
+            if (e.hasHttpStatus()) {
+                err.put("status", Integer.valueOf(e.status));
+                err.put("message", e.statusText);
+                return json(e.status, err);
+            }
+            err.put("status", Integer.valueOf(500));
+            err.put("message", e.code == null ? "Error, something went wrong" : "Error, something went wrong (" + e.code + ")");
+            if (e.code != null) err.put("code", e.code);
+            return json(500, err);
         }
     }
 

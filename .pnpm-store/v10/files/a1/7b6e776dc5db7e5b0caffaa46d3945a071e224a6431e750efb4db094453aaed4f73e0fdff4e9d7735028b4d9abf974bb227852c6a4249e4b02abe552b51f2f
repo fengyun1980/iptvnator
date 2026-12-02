@@ -1,0 +1,6 @@
+/**
+ * Expose config in the specified preload script.
+ */
+declare function exposeConf(): void;
+
+export { exposeConf };

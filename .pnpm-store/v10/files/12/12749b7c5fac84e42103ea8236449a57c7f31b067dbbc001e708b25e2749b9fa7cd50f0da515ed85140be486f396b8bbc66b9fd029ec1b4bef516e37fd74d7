@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.hasIgnoreServerInputsDirective = hasIgnoreServerInputsDirective;
+const nx_directives_1 = require("./nx-directives");
+/**
+ * Whether the comment block that opens `content` has a bare
+ * `@nx-ignore-server-inputs` directive. False when one there has a value.
+ */
+function hasIgnoreServerInputsDirective(content) {
+    const values = (0, nx_directives_1.parseNxDirectives)(content).get('ignore-server-inputs');
+    return values !== undefined && values.every((value) => value === '');
+}

@@ -1,0 +1,6 @@
+import { type GeneratorCallback, type Tree } from '@nx/devkit';
+/**
+ * Sets up the root preset and swc dependencies for a project that ships its
+ * own jest config, such as an e2e project in a workspace without Jest.
+ */
+export declare function ensureRootJest(tree: Tree): Promise<GeneratorCallback>;

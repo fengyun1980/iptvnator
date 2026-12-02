@@ -550,6 +550,18 @@ export class PwaService extends DataService {
         }
     }
 
+    override fetchText(url: string): Promise<string> {
+        return firstValueFrom(
+            this.providerTargets.request(url, (targetId) =>
+                this.http.get(`${this.corsProxyUrl}/fetch-text`, {
+                    params: { targetId },
+                    responseType: 'text',
+                    timeout: 30_000,
+                })
+            )
+        );
+    }
+
     getPlaylistFromUrl(
         url: string,
         userAgent?: string,

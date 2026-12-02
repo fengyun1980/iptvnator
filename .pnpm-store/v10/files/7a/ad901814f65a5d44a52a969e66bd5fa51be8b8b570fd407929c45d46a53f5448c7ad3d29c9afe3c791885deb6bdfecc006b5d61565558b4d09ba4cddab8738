@@ -1,0 +1,23 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ensureRootJest = ensureRootJest;
+const devkit_1 = require("@nx/devkit");
+const config_file_1 = require("../../../utils/config/config-file");
+const init_1 = require("../../init/init");
+const create_jest_config_1 = require("./create-jest-config");
+const ensure_dependencies_1 = require("./ensure-dependencies");
+/**
+ * Sets up the root preset and swc dependencies for a project that ships its
+ * own jest config, such as an e2e project in a workspace without Jest.
+ */
+async function ensureRootJest(tree) {
+    const initTask = await (0, init_1.jestInitGenerator)(tree, {
+        skipFormat: true,
+    });
+    (0, create_jest_config_1.writeRootJestPreset)(tree, (0, config_file_1.getPresetExt)(tree));
+    const depsTask = (0, ensure_dependencies_1.ensureDependencies)(tree, {
+        compiler: 'swc',
+        testEnvironment: 'node',
+    });
+    return (0, devkit_1.runTasksInSerial)(initTask, depsTask);
+}

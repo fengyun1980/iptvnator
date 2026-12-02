@@ -1,0 +1,23 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.installedPlaywrightVersion = installedPlaywrightVersion;
+exports.installedPlaywrightIsBelow = installedPlaywrightIsBelow;
+const internal_1 = require("@nx/devkit/internal");
+const semver_1 = require("semver");
+/**
+ * The version of the `@playwright/test` resolved from `requirePaths`, the
+ * directories the install is resolved from, the project root first so a
+ * pnpm-isolated copy wins over a hoisted one. `null` when none resolves or its
+ * version does not parse.
+ */
+function installedPlaywrightVersion(requirePaths) {
+    if (requirePaths.length === 0) {
+        return null;
+    }
+    const version = (0, internal_1.getInstalledPackageVersion)('@playwright/test', requirePaths);
+    return version !== null && (0, semver_1.valid)(version) !== null ? version : null;
+}
+/** Whether an installed version read by `installedPlaywrightVersion` is older than `floor`. */
+function installedPlaywrightIsBelow(version, floor) {
+    return version !== null && (0, semver_1.lt)(version, floor);
+}

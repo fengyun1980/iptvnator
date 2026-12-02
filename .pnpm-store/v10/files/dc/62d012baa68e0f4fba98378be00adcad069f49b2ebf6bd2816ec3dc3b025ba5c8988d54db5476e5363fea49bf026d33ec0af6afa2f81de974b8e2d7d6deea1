@@ -1,0 +1,43 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.rules = exports.meta = exports.configs = void 0;
+const typescript_eslint_1 = require("typescript-eslint");
+const rules_1 = require("./rules");
+Object.defineProperty(exports, "rules", { enumerable: true, get: function () { return rules_1.rules; } });
+const package_json_1 = require("../package.json");
+const all_1 = __importDefault(require("./configs/all"));
+const all_type_checked_1 = __importDefault(require("./configs/all-type-checked"));
+const store_1 = __importDefault(require("./configs/store"));
+const effects_1 = __importDefault(require("./configs/effects"));
+const effects_type_checked_1 = __importDefault(require("./configs/effects-type-checked"));
+const component_store_1 = __importDefault(require("./configs/component-store"));
+const operators_1 = __importDefault(require("./configs/operators"));
+const signals_1 = __importDefault(require("./configs/signals"));
+const signals_type_checked_1 = __importDefault(require("./configs/signals-type-checked"));
+const meta = { name: package_json_1.name, version: package_json_1.version };
+exports.meta = meta;
+const tsPlugin = {
+    meta,
+    rules: rules_1.rules,
+};
+const configs = {
+    all: (0, all_1.default)(tsPlugin, typescript_eslint_1.parser),
+    allTypeChecked: (0, all_type_checked_1.default)(tsPlugin, typescript_eslint_1.parser),
+    store: (0, store_1.default)(tsPlugin, typescript_eslint_1.parser),
+    effects: (0, effects_1.default)(tsPlugin, typescript_eslint_1.parser),
+    effectsTypeChecked: (0, effects_type_checked_1.default)(tsPlugin, typescript_eslint_1.parser),
+    componentStore: (0, component_store_1.default)(tsPlugin, typescript_eslint_1.parser),
+    operators: (0, operators_1.default)(tsPlugin, typescript_eslint_1.parser),
+    signals: (0, signals_1.default)(tsPlugin, typescript_eslint_1.parser),
+    signalsTypeChecked: (0, signals_type_checked_1.default)(tsPlugin, typescript_eslint_1.parser),
+};
+exports.configs = configs;
+exports.default = {
+    meta,
+    configs,
+    rules: rules_1.rules,
+};
+//# sourceMappingURL=index.js.map

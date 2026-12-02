@@ -1,0 +1,5 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.esbuildExecutor = void 0;
+var esbuild_impl_1 = require("./src/executors/esbuild/esbuild.impl");
+Object.defineProperty(exports, "esbuildExecutor", { enumerable: true, get: function () { return esbuild_impl_1.esbuildExecutor; } });
